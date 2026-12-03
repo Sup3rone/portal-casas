@@ -853,7 +853,7 @@
       "syncFailed": "La propiedad y su calendario se guardaron, pero la sincronización no pudo leer el enlace. Revisa el enlace y pulsa «Sincronizar ahora».",
       "feedFailed": "La propiedad se creó, pero el calendario no se pudo guardar. Agrégalo aquí abajo."
     },
-    "autoSync": "Se sincroniza solo una vez al día (06:00, hora del centro de México) y además justo antes de que un huésped envíe una consulta. Puedes forzarlo con «Sincronizar ahora».",
+    "autoSync": "Se sincroniza solo cada 3 horas y además justo antes de que un huésped envíe una consulta. Puedes forzarlo con «Sincronizar ahora».",
     "lastSynced": "Última sincronización: {when}",
     "neverSynced": "Aún no se ha sincronizado",
     "lastFailed": "El último intento ({when}) falló: {error}. Se conservan las fechas anteriores.",

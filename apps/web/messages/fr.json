@@ -854,7 +854,7 @@
       "syncFailed": "Le logement et son calendrier sont enregistrés, mais la synchronisation n’a pas pu lire le lien. Vérifiez-le et cliquez sur « Synchroniser ».",
       "feedFailed": "Le logement a été créé, mais le calendrier n’a pas pu être enregistré. Ajoutez-le ci-dessous."
     },
-    "autoSync": "Synchronisation automatique une fois par jour (06:00, heure du centre du Mexique) et juste avant l’envoi d’une demande par un voyageur. Vous pouvez la forcer avec « Synchroniser ».",
+    "autoSync": "Synchronisation automatique toutes les 3 heures et juste avant l’envoi d’une demande par un voyageur. Vous pouvez la forcer avec « Synchroniser ».",
     "lastSynced": "Dernière synchronisation : {when}",
     "neverSynced": "Pas encore synchronisé",
     "lastFailed": "La dernière tentative ({when}) a échoué : {error}. Les dates précédentes sont conservées.",

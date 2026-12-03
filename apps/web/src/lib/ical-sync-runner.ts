@@ -1,17 +1,20 @@
 import 'server-only';
-// Sincronización iCal reutilizable (lógica de T-4680, sin cambios de comportamiento):
-//   1) upsert de los eventos vigentes por (icalFeedId, icalUid); 2) borrar los que ya no vienen.
+// Sincronización iCal reutilizable (lógica de T-4680):
+//   1) upsert de los eventos vigentes por (icalFeedId, icalUid); 2) retirar los que ya no vienen.
+// T-5674: (2) solo retira estancias futuras sin datos propios; un feed vacío se confirma en dos lecturas; la descarga
+//   tiene tope de tamaño y exige un calendario completo (END:VCALENDAR).
 //   Un feed caído o que no parsea como calendario NO se toca (nunca libera fechas por error).
 // T-4739 añade: límite de tiempo por feed, estado por feed (lastAttemptAt/lastSyncedAt/lastError) y tres
 // disparadores — botón del panel (gestor), cron diario (sistema) y refresco previo a una consulta pública.
 import { db, icalFeeds, properties } from '@portal/db';
 import { and, eq, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
-import { feedEvents, isCalendar } from './ical-sync';
-import { bookingSourceFor } from './ical-feeds';
+import { calendarTextError, feedEvents, isCalendar, MAX_FEED_BYTES } from './ical-sync';
+import { bookingSourceFor, validateIcalUrl } from './ical-feeds';
+import { inquiryToday } from './inquiry-validation';
 import { AccessError, managedProperties, type PropertyManager } from './property-access';
 
 type Feed = { id: string; propertyId: string; url: string; source: string };
-export type FeedResult = { feedId: string; status: 'ok' | 'failed'; events: number; removed: number; error?: string };
+export type FeedResult = { feedId: string; status: 'ok' | 'failed'; events: number; removed: number; kept: number; error?: string };
 
 export const FEED_TIMEOUT_MS = 8_000;
 /** Consulta pública: no volver a descargar si se sincronizó hace menos de esto. */
@@ -25,31 +28,89 @@ function withTimeout<T>(promise: Promise<T>, ms: number) {
     .finally(() => clearTimeout(timer));
 }
 
-async function markFeed(feedId: string, ok: boolean, error: string | null) {
+async function markFeed(feedId: string, ok: boolean, error: string | null, now = new Date()) {
   try {
-    const now = new Date();
     await db.update(icalFeeds).set(ok ? { lastAttemptAt: now, lastSyncedAt: now, lastError: null } : { lastAttemptAt: now, lastError: error })
       .where(eq(icalFeeds.id, feedId));
   } catch (statusError) { console.error(`iCal: no se pudo guardar el estado del feed ${feedId}:`, statusError); }
 }
 
+/** T-5674: errores conocidos de lectura (el resto se guarda como FETCH_FAILED, sin detalles de la URL). */
+export const FEED_ERRORS = ['TIMEOUT', 'NOT_A_CALENDAR', 'TRUNCATED', 'TOO_LARGE', 'EMPTY_FEED', 'FETCH_FAILED'] as const;
+/** T-5674: un feed vacío solo libera fechas si sigue vacío en una lectura separada al menos esto de la primera. */
+export const EMPTY_FEED_CONFIRM_MS = 30 * 60_000;
+
+/**
+ * T-5674: descarga el .ics con tope de tamaño y comprueba que llegó completo ANTES de parsearlo.
+ * Tras redirecciones, el destino final debe seguir siendo un https público (mismo criterio que al dar de alta el enlace).
+ */
+async function downloadCalendar(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { headers: { accept: 'text/calendar, text/plain;q=0.9, */*;q=0.1' }, redirect: 'follow', signal });
+  if (!response.ok || (response.url && !validateIcalUrl(response.url))) throw new Error('FETCH_FAILED');
+  if (Number(response.headers.get('content-length')) > MAX_FEED_BYTES) throw new Error('TOO_LARGE');
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('FETCH_FAILED');
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_FEED_BYTES) { await reader.cancel(); throw new Error('TOO_LARGE'); }
+    chunks.push(value);
+  }
+  const text = Buffer.concat(chunks).toString('utf8');
+  const problem = calendarTextError(text);
+  if (problem) throw new Error(problem);
+  // Carga diferida: se resuelve en cada sync (los tests pueden sustituir node-ical después de cargar este módulo).
+  const ical = await import('node-ical');
+  return ical.sync.parseICS(text);
+}
+
 /**
  * Sincroniza UN feed. `scope` es la condición extra de permiso que se revalida dentro de cada escritura
  * (managedProperties del gestor, o `true` para el sistema). Lanza AccessError solo si el gestor perdió el permiso.
+ * `now` solo se inyecta en tests: decide qué es «pasado» (hora de México) y cuándo se confirma un feed vacío.
  */
-export async function syncFeed(feed: Feed, scope: SQL, timeoutMs = FEED_TIMEOUT_MS): Promise<FeedResult> {
-  let events;
+export async function syncFeed(feed: Feed, scope: SQL, timeoutMs = FEED_TIMEOUT_MS, now = new Date()): Promise<FeedResult> {
+  let events, vevents = 0;
+  const controller = new AbortController();
   try {
-    // Carga diferida: se resuelve en cada sync (los tests pueden sustituir node-ical después de cargar este módulo).
-    const ical = await import('node-ical');
-    const parsed = await withTimeout(ical.fromURL(feed.url), timeoutMs);
+    const parsed = await withTimeout(downloadCalendar(feed.url, controller.signal), timeoutMs);
     if (!isCalendar(parsed)) throw new Error('NOT_A_CALENDAR');
     events = feedEvents(parsed);
+    vevents = Object.values(parsed).filter(entry => entry?.type === 'VEVENT').length;
   } catch (error) {
-    const message = error instanceof Error && ['TIMEOUT', 'NOT_A_CALENDAR'].includes(error.message) ? error.message : 'FETCH_FAILED';
+    controller.abort();
+    const known = error instanceof Error && (FEED_ERRORS as readonly string[]).includes(error.message);
+    const message = known ? (error as Error).message : 'FETCH_FAILED';
     console.warn(`iCal: feed ${feed.id} no se pudo leer (${message}); se conservan sus fechas`);
-    await markFeed(feed.id, false, message);
-    return { feedId: feed.id, status: 'failed', events: 0, removed: 0, error: message };
+    await markFeed(feed.id, false, message, now);
+    return { feedId: feed.id, status: 'failed', events: 0, removed: 0, kept: 0, error: message };
+  }
+  const today = inquiryToday(now);
+  // T-5674: solo se libera lo que el sync puede volver a traer sin perder nada: estancias que aún no empiezan y
+  // sin datos capturados en el portal (importes, referido/comisión). Lo demás se conserva aunque Airbnb ya no lo liste.
+  const releasable = sql`"startDate" >= ${today}::date and "rentAmount" is null and "cleaningCost" is null and "taxes" is null
+    and "commissionPercent" is null and "referralMessageId" is null`;
+  if (vevents === 0) {
+    // Un .ics sin ningún VEVENT puede ser real o un fallo de Airbnb (uno con VEVENT CANCELLED sí es evidencia explícita). Si hay algo que liberar, se exige una
+    // segunda lectura vacía separada por EMPTY_FEED_CONFIRM_MS antes de tocar nada.
+    const [pending] = (await db.execute(sql`
+      select count(*) as "n" from "Booking" where "icalFeedId" = ${feed.id} and "propertyId" = ${feed.propertyId} and ${releasable}
+    `)).rows as { n: number | string }[];
+    if (Number(pending?.n ?? 0) > 0) {
+      const [state] = await db.select({ lastError: icalFeeds.lastError, lastAttemptAt: icalFeeds.lastAttemptAt }).from(icalFeeds)
+        .where(eq(icalFeeds.id, feed.id)).limit(1);
+      const since = state?.lastAttemptAt ? new Date(state.lastAttemptAt).getTime() : NaN;
+      const confirmed = state?.lastError === 'EMPTY_FEED' && now.getTime() - since >= EMPTY_FEED_CONFIRM_MS;
+      if (!confirmed) {
+        console.warn(`iCal: feed ${feed.id} llegó vacío; se conservan sus fechas hasta confirmarlo en otra lectura`);
+        // La primera marca fija el inicio de la espera; lecturas vacías intermedias no la reinician.
+        if (state?.lastError !== 'EMPTY_FEED') await markFeed(feed.id, false, 'EMPTY_FEED', now);
+        return { feedId: feed.id, status: 'failed', events: 0, removed: 0, kept: 0, error: 'EMPTY_FEED' };
+      }
+    }
   }
   const source = bookingSourceFor(feed.source);
   const guard = and(eq(properties.id, feed.propertyId), eq(icalFeeds.id, feed.id), scope);
@@ -68,16 +129,21 @@ export async function syncFeed(feed: Feed, scope: SQL, timeoutMs = FEED_TIMEOUT_
     if (!result.rows.length) throw new AccessError(404);
   }
   const keep = events.map(event => event.uid);
+  const absent = keep.length === 0 ? sql`1 = 1` : sql`("icalUid" is null or "icalUid" not in (${sql.join(keep.map(uid => sql`${uid}`), sql`, `)}))`;
   const removed = await db.execute(sql`
     delete from "Booking"
     where "icalFeedId" = ${feed.id} and "propertyId" = ${feed.propertyId}
-      and (${keep.length === 0 ? sql`1 = 1` : sql`"icalUid" is null or "icalUid" not in (${sql.join(keep.map(uid => sql`${uid}`), sql`, `)})`})
+      and ${absent} and ${releasable}
       and exists (select 1 from ${properties} inner join ${icalFeeds} on ${eq(icalFeeds.propertyId, properties.id)} where ${guard})
     returning "id"
   `);
-  console.log(`Feed ${feed.id}: ${events.length} vigentes, ${removed.rows.length} retirados`);
-  await markFeed(feed.id, true, null);
-  return { feedId: feed.id, status: 'ok', events: events.length, removed: removed.rows.length };
+  const [held] = (await db.execute(sql`
+    select count(*) as "n" from "Booking" where "icalFeedId" = ${feed.id} and "propertyId" = ${feed.propertyId} and ${absent}
+  `)).rows as { n: number | string }[];
+  const kept = Number(held?.n ?? 0);
+  console.log(`Feed ${feed.id}: ${events.length} vigentes, ${removed.rows.length} retirados, ${kept} conservados fuera del feed`);
+  await markFeed(feed.id, true, null, now);
+  return { feedId: feed.id, status: 'ok', events: events.length, removed: removed.rows.length, kept };
 }
 
 const feedColumns = { id: icalFeeds.id, propertyId: icalFeeds.propertyId, url: icalFeeds.url, source: icalFeeds.source };
@@ -92,6 +158,7 @@ async function syncMany(feeds: Feed[], scope: SQL, concurrency = 4, timeoutMs = 
   return {
     feeds: feeds.length, results,
     synced: results.reduce((n, r) => n + r.events, 0), removed: results.reduce((n, r) => n + r.removed, 0),
+    kept: results.reduce((n, r) => n + r.kept, 0),
     failedFeeds: results.filter(r => r.status === 'failed').length,
   };
 }

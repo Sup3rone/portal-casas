@@ -137,3 +137,24 @@ La propiedad tiene que ser `nocturna` o `ambas`: las `anual` se omiten.
 - **Estado por calendario** (`IcalFeed.lastAttemptAt`, `lastSyncedAt`, `lastError`, SQL `scripts/sql/ical-feed-sync-status.sql`): el panel muestra «Última sincronización», el error del último intento (`TIMEOUT`, `NOT_A_CALENDAR`, `FETCH_FAILED`) y un aviso si pasan más de 36 h sin sincronizar con éxito.
 - **La lógica vive en `lib/ical-sync-runner.ts`** (upsert por UID y luego retiro, sin cambios respecto a T-4680), compartida por el botón, el cron y la consulta. `node-ical` se carga en cada sync, así que los tests pueden sustituirlo; los tests que ya existían pasan sin cambios.
 - ⚠️ **SQL antes del deploy:** sin las columnas nuevas fallan **la ficha de la propiedad en el panel** y agregar calendarios. La sincronización y las consultas siguen funcionando, porque esos pasos atrapan el error, pero sin estado ni refresco por antigüedad.
+
+## T-5674 (Airbnb F1): sync sin pérdida — 3 dic 2026
+
+Hallazgo: tras T-4680 el sync seguía **borrando toda fila del feed ausente en el `.ics`**, incluidas estancias terminadas, filas con importes o referido capturados y, si el feed llegaba vacío, todas las de la casa. Además descargaba con `node-ical.fromURL` sin tope de tamaño ni comprobar que el calendario llegara completo.
+
+Cambio (`apps/web/src/lib/ical-sync-runner.ts`, `ical-sync.ts`), sin SQL ni columnas nuevas:
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| Fila ausente, futura (inicio ≥ hoy en México) y sin datos propios | Se borra | Se borra (libera fechas, igual que antes) |
+| Fila ausente pasada o en curso | Se borra | Se conserva |
+| Fila ausente con `rentAmount`/`cleaningCost`/`taxes`/`commissionPercent`/`referralMessageId` | Se borra | Se conserva |
+| `.ics` válido sin ningún VEVENT y hay algo que liberar | Borra todo | `EMPTY_FEED`: conserva; libera solo si sigue vacío en una lectura ≥ 30 min después de la primera |
+| `.ics` con solo VEVENT `CANCELLED` | Retira | Retira (es evidencia explícita, no «vacío») |
+| Respuesta sin `END:VCALENDAR` o con VEVENT sin cerrar | Parseaba lo que llegara | `TRUNCATED`, no toca nada |
+| Más de 2 MB | Sin límite | `TOO_LARGE`, no toca nada |
+| Redirección a host no público (IP literal, localhost…) | Seguía | `FETCH_FAILED`, no toca nada |
+
+El resultado de cada feed trae `kept`: filas que Airbnb ya no lista pero se conservaron (aviso en panel = fase F3). Pruebas: `scripts/test-ical-no-loss.cjs`; el arnés (`test-property-access.cjs`) simula la descarga con `fetch` a partir del mismo `mockModule('node-ical', { fromURL })`.
+
+No cubierto: DNS de un host público que resuelva a IP privada (mismo límite que el alta del enlace); filas antiguas sin `icalUid` que sean pasadas se conservan y podrían duplicarse si el feed las vuelve a traer (en ensayo, 0 filas iCal sin UID al 3-dic).

@@ -862,7 +862,10 @@
     "errors": {
       "TIMEOUT": "la plateforme a mis trop de temps à répondre",
       "NOT_A_CALENDAR": "le lien n’a pas renvoyé de calendrier",
-      "FETCH_FAILED": "le lien n’a pas pu être téléchargé"
+      "FETCH_FAILED": "le lien n’a pas pu être téléchargé",
+      "TRUNCATED": "le calendrier est arrivé incomplet",
+      "TOO_LARGE": "le fichier du calendrier est trop volumineux",
+      "EMPTY_FEED": "le calendrier est arrivé vide ; s’il l’est encore lors d’une synchronisation au moins 30 minutes plus tard, les dates futures seront libérées"
     }
   },
   "about": {

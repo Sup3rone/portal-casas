@@ -72,9 +72,10 @@ const insert = row => memory.prepare(`INSERT INTO "Booking" (${Object.keys(row).
     }
     feeds.fb = new Error('down'); out = await run(); assert.equal(out.status, 502, 'Ningún feed legible'); assert.deepEqual(rows('fa'), kept);
 
-    // Calendario vacío válido: no hay reservas → se retiran todas las del feed.
+    // T-5674: calendario vacío válido ya NO limpia a la primera (podría ser un fallo de Airbnb): conserva y avisa.
+    // La confirmación en una segunda lectura ≥ 30 min está en test-ical-no-loss.cjs.
     feeds.fa = { vcalendar: { type: 'VCALENDAR' } }; feeds.fb = { vcalendar: { type: 'VCALENDAR' } };
-    await run(); assert.deepEqual(rows('fa'), []);
+    out = await run(); assert.equal(out.body.failedFeeds, 1); assert.deepEqual(rows('fa'), kept, 'Vacío sin confirmar conserva fechas');
 
     // Reservas propias y bloqueos nunca se tocan.
     assert.equal(memory.prepare(`SELECT count(*) n FROM "Booking" WHERE id IN ('own', 'host')`).get().n, 2);
@@ -85,6 +86,6 @@ const insert = row => memory.prepare(`INSERT INTO "Booking" (${Object.keys(row).
     setSession({ user: { id: 'a' } }); await run();
     assert.deepEqual(rows('fa').map(r => r.uid), ['x@airbnb.com']); assert.deepEqual(rows('fb'), [], 'Feed de otra propietaria intacto');
 
-    console.log('OK iCal idempotente: mismo feed 2-3 veces = 1 fila por UID e ids estables; movida actualiza; cancelada/ausente se retiran; filas antiguas sin UID se reemplazan; feed caído/HTML conserva fechas; 502 si ninguno; vacío válido limpia; manual/host-block intactos; scoping de colaborador; fechas de día completo y RECURRENCE-ID.');
+    console.log('OK iCal idempotente: mismo feed 2-3 veces = 1 fila por UID e ids estables; movida actualiza; cancelada/ausente se retiran; filas antiguas sin UID se reemplazan; feed caído/HTML conserva fechas; 502 si ninguno; vacío válido se conserva hasta confirmarlo; manual/host-block intactos; scoping de colaborador; fechas de día completo y RECURRENCE-ID.');
   } finally { memory.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

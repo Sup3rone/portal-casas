@@ -3,11 +3,12 @@ import 'server-only';
 // este reporte: página, descarga, destinatarios y envío manual responden 404/403 a cualquier rol ≠ COLLABORATOR.
 // Datos personales: del huésped solo el nombre (sin correo ni teléfono), igual en pantalla, Excel y correo.
 import { db, bookings, partners, properties, reportDeliveries, users } from '@portal/db';
-import { and, desc, eq, gt, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, lt, sql } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { AccessError, managedResource, requirePropertyManager, type PropertyManager } from './property-access';
 import { PanelValidationError } from './panel-validation';
+import { stayOnly } from './booking-details';
 import { sendEmail } from '@/lib/mailer';
 import { buildMonthlyReport, isMonth, monthRange, type MonthlyReport, type ReportBooking } from './monthly-report';
 import { buildXlsx, type Row } from './xlsx';
@@ -41,7 +42,7 @@ export async function loadMonthlyReport(manager: PropertyManager, month: string,
     slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr,
   }).from(bookings).innerJoin(properties, eq(properties.id, bookings.propertyId))
     .leftJoin(users, eq(users.id, bookings.guestUserId)).leftJoin(partners, eq(partners.id, bookings.referredByPartnerId))
-    .where(and(ne(bookings.source, 'host-block'), managedResource(bookings.propertyId, manager),
+    .where(and(stayOnly(), managedResource(bookings.propertyId, manager),
       lt(bookings.startDate, end), gt(bookings.endDate, start),
       partnerId ? eq(bookings.referredByPartnerId, partnerId) : undefined));
   return buildMonthlyReport(month, rows.map(({ slug, titleEs, titleEn, titleFr, ...row }): ReportBooking =>

@@ -117,13 +117,14 @@ export async function syncFeed(feed: Feed, scope: SQL, timeoutMs = FEED_TIMEOUT_
   for (const event of events) {
     // Revalidar dueño y relación del feed al escribir, incluso después del fetch remoto.
     const result = await db.execute(sql`
-      insert into "Booking" ("id", "propertyId", "icalFeedId", "icalUid", "startDate", "endDate", "source")
+      insert into "Booking" ("id", "propertyId", "icalFeedId", "icalUid", "startDate", "endDate", "source", "icalKind", "confirmationCode")
       select ${crypto.randomUUID()}, ${properties.id}, ${icalFeeds.id}, ${event.uid},
-        ${event.startDate}::date, ${event.endDate}::date, ${source}
+        ${event.startDate}::date, ${event.endDate}::date, ${source}, ${event.kind}, ${event.confirmationCode}
       from ${properties} inner join ${icalFeeds} on ${eq(icalFeeds.propertyId, properties.id)}
       where ${guard}
       on conflict ("icalFeedId", "icalUid") where "icalFeedId" is not null
-      do update set "startDate" = excluded."startDate", "endDate" = excluded."endDate", "source" = excluded."source"
+      do update set "startDate" = excluded."startDate", "endDate" = excluded."endDate", "source" = excluded."source",
+        "icalKind" = excluded."icalKind", "confirmationCode" = excluded."confirmationCode"
       returning "id"
     `);
     if (!result.rows.length) throw new AccessError(404);

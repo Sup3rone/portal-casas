@@ -31,6 +31,7 @@ export default async function BookingPage({ params }: { params: Promise<{ locale
         <dt className="font-semibold">{t('property')}</dt><dd className="break-words">{title}</dd>
         <dt className="font-semibold">{t('dates')}</dt><dd>{day(booking.startDate)} – {day(booking.endDate)}</dd>
         <dt className="font-semibold">{t('source')}</dt><dd>{booking.source}</dd>
+        {booking.confirmationCode && <><dt className="font-semibold">{t('confirmationCode')}</dt><dd className="font-mono">{booking.confirmationCode}</dd></>}
         {booking.guestName && <><dt className="font-semibold">{t('guest')}</dt><dd className="break-all">{booking.guestName}{booking.guestEmail ? ` · ${booking.guestEmail}` : ''}</dd></>}
         <dt className="font-semibold">{t('referral')}</dt>
         <dd>{booking.referredBy ? referrals('referredBy', { name: booking.referredBy }) : t('noReferral')}</dd>

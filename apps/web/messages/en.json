@@ -38,6 +38,7 @@
     "dark": "Switch to dark mode"
   },
   "panel": {
+    "externalBlockSource": "{source} block",
     "heroVideoUploadFailed": "The video could not be uploaded. Try again; your previous configuration is preserved.",
     "presentationTitle": "Property presentation",
     "heroVideoLabel": "Main hero background video (HTTPS URL)",
@@ -483,6 +484,7 @@
     "clearPhotos": "Use category photos"
   },
   "occupationCalendar": {
+    "externalBlock": "Blocked on the platform (iCal), no guest",
     "directOrigin": "Direct booking",
     "hostOrigin": "Blocked by the owner",
     "externalOrigin": "External source (iCal)",
@@ -674,6 +676,7 @@
     "referrerAccountHelp": "Must be an account already registered on the site. In “My account” they will see their codes, how many inquiries and bookings each one generated and their %; they do not get panel access. Empty = no linked account."
   },
   "bookingDetail": {
+    "confirmationCode": "Confirmation code",
     "title": "Booking",
     "back": "Back to bookings",
     "property": "Property",

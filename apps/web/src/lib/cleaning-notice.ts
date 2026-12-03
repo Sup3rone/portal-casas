@@ -3,9 +3,9 @@
 
 export type CleaningNotice = { phone: string; property: string; location: string };
 
-/** Solo reservas reales: ni bloqueos de la dueña ni bloqueos manuales. */
-export function isCleaningNoticeBooking(booking: { source: string; manualBlock?: boolean }) {
-  return !booking.manualBlock && booking.source !== 'host-block';
+/** Solo reservas reales: ni bloqueos de la dueña, ni manuales, ni bloqueos importados por iCal (T-5677). */
+export function isCleaningNoticeBooking(booking: { source: string; manualBlock?: boolean; icalKind?: string | null }) {
+  return !booking.manualBlock && booking.source !== 'host-block' && booking.icalKind !== 'block';
 }
 
 /** Fecha legible sin desfase de zona horaria (YYYY-MM-DD se interpreta como día local). */

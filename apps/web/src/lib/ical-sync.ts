@@ -2,8 +2,36 @@
 // Puro (sin BD) para poder probarlo; la escritura vive en api/ical/sync/route.ts.
 
 type IcalDate = Date & { dateOnly?: boolean };
-type IcalEntry = { type?: string; uid?: unknown; recurrenceid?: unknown; status?: unknown; start?: unknown; end?: unknown };
-export type FeedEvent = { uid: string; startDate: string; endDate: string };
+type IcalEntry = { type?: string; uid?: unknown; recurrenceid?: unknown; status?: unknown; start?: unknown; end?: unknown; summary?: unknown; description?: unknown };
+export type IcalKind = 'reservation' | 'block';
+export type FeedEvent = { uid: string; startDate: string; endDate: string; kind: IcalKind | null; confirmationCode: string | null };
+
+/** node-ical da texto plano o { val, params } cuando la propiedad trae parámetros (LANGUAGE=…). */
+const icalText = (value: unknown) => typeof value === 'string' ? value
+  : value && typeof value === 'object' && typeof (value as { val?: unknown }).val === 'string' ? (value as { val: string }).val : undefined;
+
+/**
+ * T-5677: tipo del evento por su SUMMARY. Airbnb (feed real, 3-dic-2026): «Reserved» = reserva con huésped,
+ * «Airbnb (Not available)» = bloqueo. Booking.com/VRBO usan «CLOSED - Not available» / «Blocked».
+ * Cualquier otro texto queda sin clasificar (null) y se trata como hasta ahora.
+ */
+export function icalKind(summary: unknown): IcalKind | null {
+  const text = icalText(summary)?.trim();
+  if (!text) return null;
+  if (/^reserved$/i.test(text)) return 'reservation';
+  if (/not available|unavailable|^blocked$/i.test(text)) return 'block';
+  return null;
+}
+
+/**
+ * T-5677: código de confirmación del enlace «Reservation URL» de Airbnb (…/hosting/reservations/details/<CÓDIGO>).
+ * Solo se extrae el código: el enlace y los «Last 4 Digits» del teléfono nunca se guardan.
+ */
+export function confirmationCode(description: unknown) {
+  const text = icalText(description);
+  if (!text) return null;
+  return /https:\/\/(?:[a-z0-9-]+\.)*airbnb\.[a-z.]+\/hosting\/reservations\/details\/([A-Z0-9]{6,16})(?![A-Za-z0-9])/.exec(text)?.[1] ?? null;
+}
 
 /** Fecha YYYY-MM-DD. Los eventos de día completo (VALUE=DATE) se crean a medianoche local. */
 export function icalDay(value: IcalDate) {
@@ -48,7 +76,9 @@ export function feedEvents(parsed: Record<string, IcalEntry>): FeedEvent[] {
     const startDate = icalDay(start), endDate = icalDay(end);
     const baseUid = typeof entry.uid === 'string' && entry.uid.trim() ? entry.uid.trim() : `nouid:${startDate}:${endDate}`;
     const recurrence = entry.recurrenceid instanceof Date ? `|${entry.recurrenceid.toISOString()}` : '';
-    byUid.set(baseUid + recurrence, { uid: baseUid + recurrence, startDate, endDate });
+    const kind = icalKind(entry.summary);
+    byUid.set(baseUid + recurrence, { uid: baseUid + recurrence, startDate, endDate, kind,
+      confirmationCode: kind === 'block' ? null : confirmationCode(entry.description) });
   }
   return [...byUid.values()];
 }

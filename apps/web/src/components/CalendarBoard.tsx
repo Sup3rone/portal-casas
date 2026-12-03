@@ -6,7 +6,7 @@ import { propertyLocation } from '@/lib/destinations';
 import { cleaningNoticeHref, isCleaningNoticeBooking, noticeDate } from '@/lib/cleaning-notice';
 
 type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?: string | null; state?: string | null; destinationCity?: string | null; city?: string | null };
-type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; guestName: string | null; manualBlock: boolean; ownBlock: boolean };
+type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; icalKind?: string | null; guestName: string | null; manualBlock: boolean; ownBlock: boolean };
 const SOURCE_STYLE: Record<string, string> = {
   manual: 'bg-[var(--brand-brown)] text-white', airbnb: 'bg-rose-500 text-white', google: 'bg-blue-500 text-white',
   host: 'bg-amber-700 text-white', external: 'bg-gray-600 text-white',
@@ -26,7 +26,7 @@ export default function CalendarBoard({ propiedades, bookings, canSync = false, 
   const visibleBookings=bookings.filter(b=>b.source!=='host-block'||!b.id||!removed.includes(b.id));
   const formatDate=(day:string)=>new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(day+'T12:00:00'));
   function description(booking:Booking) {
-    const label=booking.manualBlock||booking.source==='host-block' ? t('hostOrigin') : booking.source==='manual' ? t('directOrigin') : t('externalOrigin');
+    const label=booking.manualBlock||booking.source==='host-block' ? t('hostOrigin') : booking.source==='manual' ? t('directOrigin') : booking.icalKind==='block' ? t('externalBlock') : t('externalOrigin');
     const guest=booking.source==='manual'&&!booking.manualBlock ? ' · '+t('reservedBy',{name:booking.guestName||t('unknownGuest')}) : '';
     const platform=booking.source==='airbnb'||booking.source==='google' ? ' · '+t(booking.source) : '';
     return label+guest+platform+' · '+t('range',{start:formatDate(booking.start),end:formatDate(booking.end)})+(isUnlockableBlock(booking)?'':' · '+t('readOnly'));

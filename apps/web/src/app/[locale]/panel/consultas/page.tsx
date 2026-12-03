@@ -26,7 +26,7 @@ export default async function PanelInquiriesPage({ params }: { params: Promise<{
       startDate: messages.startDate, endDate: messages.endDate }).from(messages)
       .innerJoin(properties, eq(messages.propertyId, properties.id)).leftJoin(partners, eq(partners.id, messages.referredByPartnerId))
       .where(managedProperties(manager)).orderBy(desc(messages.createdAt)),
-    db.select({ id: bookings.id, title, startDate: bookings.startDate, endDate: bookings.endDate, source: bookings.source, referredBy: partners.name }).from(bookings)
+    db.select({ id: bookings.id, title, startDate: bookings.startDate, endDate: bookings.endDate, source: bookings.source, icalKind: bookings.icalKind, referredBy: partners.name }).from(bookings)
       .innerJoin(properties, eq(bookings.propertyId, properties.id)).leftJoin(partners, eq(partners.id, bookings.referredByPartnerId)).where(managedProperties(manager)).orderBy(desc(bookings.startDate)),
   ]);
   const today = inquiryToday(); // Fecha civil de America/Mexico_City, calculada solo en servidor.
@@ -35,10 +35,10 @@ export default async function PanelInquiriesPage({ params }: { params: Promise<{
     <section className="space-y-4"><h2 className="text-2xl font-semibold">{t('bookings')}</h2>
       {!reservations.length && <p>{t('emptyBookings')}</p>}
       {reservations.map(reservation => <article key={reservation.id} className="rounded-2xl border bg-white dark:bg-gray-900 p-4 dark:border-gray-700">
-        {reservation.title} · {reservation.startDate} → {reservation.endDate} · {reservation.source === 'host-block' ? t('blockSource') : t('bookingSource', { source: reservation.source })}
+        {reservation.title} · {reservation.startDate} → {reservation.endDate} · {reservation.source === 'host-block' ? t('blockSource') : reservation.icalKind === 'block' ? t('externalBlockSource', { source: reservation.source }) : t('bookingSource', { source: reservation.source })}
         {reservation.referredBy && <> · {r('referredBy', { name: reservation.referredBy })}</>}
         {/* T-4738: desglose de precio (solo reservas, no bloqueos) */}
-        {reservation.source !== 'host-block' && <> · <Link href={`/panel/reservas/${reservation.id}`} className="text-green-700 underline dark:text-green-400">{detail('open')}</Link></>}
+        {reservation.source !== 'host-block' && reservation.icalKind !== 'block' && <> · <Link href={`/panel/reservas/${reservation.id}`} className="text-green-700 underline dark:text-green-400">{detail('open')}</Link></>}
       </article>)}
     </section></div>;
 }

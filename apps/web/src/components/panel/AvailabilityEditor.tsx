@@ -42,7 +42,7 @@ function Editor({ propertyId, bookings }: { propertyId: string; bookings: PanelR
     </div>
     {!bookings.length && <p>{t('emptyBookings')}</p>}
     <ul className="space-y-3">{bookings.map(booking => <li key={booking.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 dark:border-gray-700">
-      <span>{booking.startDate} → {booking.endDate} · {booking.source === 'host-block' ? t('blockSource') : t('bookingSource', { source: booking.source })}</span>
+      <span>{booking.startDate} → {booking.endDate} · {booking.source === 'host-block' ? t('blockSource') : booking.icalKind === 'block' ? t('externalBlockSource', { source: booking.source }) : t('bookingSource', { source: booking.source })}</span>
       {booking.source === 'host-block' && <div className="flex gap-3"><button type="button" disabled={busy} onClick={() => { setEditing(booking.id); setDates({ startDate: booking.startDate, endDate: booking.endDate }); }} className="underline">{t('editBlock')}</button>
         <button type="button" disabled={busy} onClick={() => remove(booking.id)} className="underline">{t('remove')}</button></div>}
     </li>)}</ul>

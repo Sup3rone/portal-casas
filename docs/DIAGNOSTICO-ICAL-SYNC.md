@@ -169,3 +169,17 @@ Vercel Hobby permite un solo cron diario (`/api/cron/daily`, 06:00 MX). Ese endp
 - Texto del panel (`icalFeeds.autoSync`): «cada 3 horas». Solo es cierto una vez configurados los secretos.
 - Pruebas: `scripts/test-ical-cron.cjs`.
 - No cubierto: GitHub retrasa o pausa los horarios programados (best effort) y solo corren desde `main`. Si el dominio tiene Deployment Protection de Vercel, la llamada recibirá 401/403.
+
+## T-5677 (Airbnb F2): reserva vs bloqueo — 3 dic 2026
+
+Feed real de Airbnb (arian-ocean-vallarta, leído en solo lectura el 3-dic y redactado): 9 VEVENT.
+- **Reservas:** 4 traen `SUMMARY:Reserved` y una `DESCRIPTION` con «Reservation URL: https://www.airbnb.com/hosting/reservations/details/<código de 10 caracteres>» y «Phone Number (Last 4 Digits)».
+- **Bloqueos:** 5 traen `SUMMARY:Airbnb (Not available)`, sin descripción.
+- **El feed ya no traía las estancias terminadas** (empieza el 1-dic; las de noviembre no aparecían). Esto confirma que T-5674 era necesario.
+
+Cambio:
+- **Columnas nuevas en `Booking`:** `icalKind` (`reservation` / `block` / NULL) y `confirmationCode`. SQL en `scripts/sql/booking-ical-kind.sql`, con rollback. **Aplicarlo antes del deploy.**
+- **Clasificación:** `ical-sync.ts`, `icalKind()`. `Reserved` = reserva; `Not available`, `Unavailable` o `Blocked` = bloqueo; cualquier otro texto = NULL, que se trata como antes.
+- **Código:** `confirmationCode()` lo saca solo de enlaces `airbnb.*/hosting/reservations/details/…`. Ni el enlace ni los dígitos del teléfono se guardan.
+- **Bloqueos (`icalKind = 'block'`):** quedan fuera de `/panel/reservas`, del detalle, del reporte mensual y del aviso de limpieza (`stayOnly()` en `booking-details.ts`). En el calendario siguen ocupando las fechas, con la etiqueta «Bloqueado en la plataforma». En Consultas y en la ficha de la propiedad aparecen como «Bloqueo de airbnb».
+- **Pruebas:** `scripts/test-ical-kind.cjs`, con un fixture sintético de la misma estructura.

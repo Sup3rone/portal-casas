@@ -38,6 +38,7 @@
     "dark": "Activer le mode sombre"
   },
   "panel": {
+    "externalBlockSource": "Blocage {source}",
     "heroVideoUploadFailed": "La vidéo n’a pas pu être ajoutée. Réessayez ; votre configuration précédente est conservée.",
     "presentationTitle": "Présentation du logement",
     "heroVideoLabel": "Vidéo de fond du bandeau principal (URL HTTPS)",
@@ -484,6 +485,7 @@
     "clearPhotos": "Utiliser les photos de la catégorie"
   },
   "occupationCalendar": {
+    "externalBlock": "Bloqué sur la plateforme (iCal), sans voyageur",
     "directOrigin": "Réservation directe",
     "hostOrigin": "Bloqué par la propriétaire",
     "externalOrigin": "Source externe (iCal)",
@@ -675,6 +677,7 @@
     "referrerAccountHelp": "Doit être un compte déjà inscrit sur le site. Dans « Mon compte », il verra ses codes, le nombre de demandes et de réservations générées par chacun et son % ; il n’a pas accès au panneau. Vide = aucun compte associé."
   },
   "bookingDetail": {
+    "confirmationCode": "Code de confirmation",
     "title": "Réservation",
     "back": "Retour aux réservations",
     "property": "Logement",

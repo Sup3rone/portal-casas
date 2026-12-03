@@ -18,9 +18,9 @@ const parsed = {
   bad: { type: 'VEVENT', uid: 'bad' },
 };
 assert.deepEqual(lib.feedEvents(parsed), [
-  { uid: 'a@airbnb.com', startDate: '2027-03-01', endDate: '2027-03-05' },
-  { uid: 'r@x|2027-04-01T00:00:00.000Z', startDate: '2027-04-02', endDate: '2027-04-03' },
-  { uid: 'nouid:2027-05-01:2027-05-02', startDate: '2027-05-01', endDate: '2027-05-02' },
+  { uid: 'a@airbnb.com', startDate: '2027-03-01', endDate: '2027-03-05', kind: null, confirmationCode: null },
+  { uid: 'r@x|2027-04-01T00:00:00.000Z', startDate: '2027-04-02', endDate: '2027-04-03', kind: null, confirmationCode: null },
+  { uid: 'nouid:2027-05-01:2027-05-02', startDate: '2027-05-01', endDate: '2027-05-02', kind: null, confirmationCode: null },
 ], 'Cancelados fuera; RECURRENCE-ID en la clave; sin UID clave estable; sin fecha se ignora');
 
 // Endpoint con BD en memoria

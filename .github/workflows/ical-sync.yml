@@ -1,0 +1,44 @@
+# T-5676: sincroniza los calendarios iCal (Airbnb, etc.) cada 3 h llamando a /api/cron/ical del sitio.
+# Vercel Hobby solo permite un cron diario (/api/cron/daily, 06:00 MX); este workflow cubre el resto del día.
+# - Secretos del repo (Settings → Secrets and variables → Actions):
+#     ICAL_SYNC_SITE_URL  URL pública del sitio, p. ej. https://<dominio>  (sin barra final)
+#     CRON_SECRET         el MISMO valor que la variable CRON_SECRET del proyecto en Vercel
+#   Mientras falten, el job termina con un aviso y no llama a nada.
+# - A mano: Actions → «Sync iCal» → Run workflow.
+# - GitHub puede retrasar los horarios programados unos minutos; solo corren desde la rama por defecto (main).
+name: Sync iCal
+
+on:
+  schedule:
+    - cron: '17 */3 * * *' # cada 3 h, en el minuto 17 (UTC) para evitar el pico de la hora en punto
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ical-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar /api/cron/ical
+        env:
+          SITE_URL: ${{ secrets.ICAL_SYNC_SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::warning::Faltan los secretos ICAL_SYNC_SITE_URL o CRON_SECRET; no se sincroniza."
+            exit 0
+          fi
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 90 \
+            -H "Authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/cron/ical") || code=000
+          echo "HTTP $code"
+          cat body.json 2>/dev/null || true
+          echo
+          if [ "$code" != "200" ]; then
+            echo "::error::La sincronización iCal respondió $code"
+            exit 1
+          fi

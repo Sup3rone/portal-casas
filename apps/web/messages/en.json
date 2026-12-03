@@ -853,7 +853,7 @@
       "syncFailed": "The property and its calendar were saved, but syncing could not read the link. Check the link and press “Sync now”.",
       "feedFailed": "The property was created, but the calendar could not be saved. Add it below."
     },
-    "autoSync": "It syncs automatically once a day (06:00, central Mexico time) and also right before a guest sends an inquiry. You can force it with “Sync now”.",
+    "autoSync": "It syncs automatically every 3 hours and also right before a guest sends an inquiry. You can force it with “Sync now”.",
     "lastSynced": "Last synced: {when}",
     "neverSynced": "Not synced yet",
     "lastFailed": "The last attempt ({when}) failed: {error}. Previous dates are kept.",

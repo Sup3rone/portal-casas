@@ -158,3 +158,14 @@ Cambio (`apps/web/src/lib/ical-sync-runner.ts`, `ical-sync.ts`), sin SQL ni colu
 El resultado de cada feed trae `kept`: filas que Airbnb ya no lista pero se conservaron (aviso en panel = fase F3). Pruebas: `scripts/test-ical-no-loss.cjs`; el arnés (`test-property-access.cjs`) simula la descarga con `fetch` a partir del mismo `mockModule('node-ical', { fromURL })`.
 
 No cubierto: DNS de un host público que resuelva a IP privada (mismo límite que el alta del enlace); filas antiguas sin `icalUid` que sean pasadas se conservan y podrían duplicarse si el feed las vuelve a traer (en ensayo, 0 filas iCal sin UID al 3-dic).
+
+## T-5676 (Airbnb F4): sync cada 3 h — 3 dic 2026
+
+Vercel Hobby permite un solo cron diario (`/api/cron/daily`, 06:00 MX). Ese endpoint no se puede llamar más seguido porque también envía los avisos de gastos (cada día) y el reporte mensual (día 1).
+
+- **`GET /api/cron/ical`** (`apps/web/src/app/api/cron/ical/route.ts`): solo `syncAllFeeds()`. Usa el mismo `CRON_SECRET` y falla cerrado. Responde el resumen sin URLs. Devuelve 502 si ningún calendario se pudo leer y 500 si el sync lanza.
+- **`.github/workflows/ical-sync.yml`**: cada 3 h, en el minuto 17 UTC, más el botón *Run workflow*. Necesita dos secretos del repo, `ICAL_SYNC_SITE_URL` y `CRON_SECRET` (el mismo valor que en Vercel). Sin ellos, el job termina con un aviso y no llama a nada. Una respuesta distinta de 200 hace fallar el job y GitHub avisa por correo.
+- El cron diario de Vercel se queda igual.
+- Texto del panel (`icalFeeds.autoSync`): «cada 3 horas». Solo es cierto una vez configurados los secretos.
+- Pruebas: `scripts/test-ical-cron.cjs`.
+- No cubierto: GitHub retrasa o pausa los horarios programados (best effort) y solo corren desde `main`. Si el dominio tiene Deployment Protection de Vercel, la llamada recibirá 401/403.

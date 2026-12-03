@@ -7,10 +7,18 @@ import { cleaningNoticeHref, isCleaningNoticeBooking, noticeDate } from '@/lib/c
 
 type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?: string | null; state?: string | null; destinationCity?: string | null; city?: string | null };
 type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; icalKind?: string | null; guestName: string | null; manualBlock: boolean; ownBlock: boolean };
+// T-5677 (revisión de ruido visual): rellenos mate claros con texto oscuro, derivados de la paleta café/papel.
+// Antes: rose-500/blue-500 con texto blanco (3.67:1 y 3.68:1, no pasaban WCAG AA) y 7 familias saturadas.
+// Contraste texto/relleno medido ≥ 8.5:1 (claro) y ≥ 8.4:1 (oscuro). --stay-frame = tono oscuro del marco por tipo.
 const SOURCE_STYLE: Record<string, string> = {
-  manual: 'bg-[var(--brand-brown)] text-white', airbnb: 'bg-rose-500 text-white', google: 'bg-blue-500 text-white',
-  host: 'bg-amber-700 text-white', external: 'bg-gray-600 text-white', cleaning: 'bg-teal-700 text-white',
-  platformBlock: 'bg-rose-200 text-rose-950 dark:bg-rose-900/70 dark:text-rose-50',
+  manual: 'bg-[#e3d3c4] text-[#3b2a20] [--stay-frame:#654838] dark:bg-[#4a3a2e] dark:text-[#f3e7dc] dark:[--stay-frame:#e3d3c4]',
+  airbnb: 'bg-[#e6c3bd] text-[#4a1f1c] [--stay-frame:#8e4a45] dark:bg-[#5a2f2b] dark:text-[#f6e1df] dark:[--stay-frame:#e6c3bd]',
+  google: 'bg-[#cbd5de] text-[#1f2d3a] [--stay-frame:#4a5d70] dark:bg-[#2f3d4b] dark:text-[#e2eaf2] dark:[--stay-frame:#cbd5de]',
+  host: 'bg-[#e6d6b2] text-[#3d2f12] [--stay-frame:#8a6a2a] dark:bg-[#4d3d1c] dark:text-[#f3e6c8] dark:[--stay-frame:#e6d6b2]',
+  external: 'bg-[#d9d6cf] text-[#2b2a27] [--stay-frame:#6b675e] dark:bg-[#3d3c38] dark:text-[#ecebe7] dark:[--stay-frame:#d9d6cf]',
+  cleaning: 'bg-[#c9d9cc] text-[#1f3326] [--stay-frame:#4d6b48] dark:bg-[#2c4433] dark:text-[#dcebdf] dark:[--stay-frame:#c9d9cc]',
+  // Bloqueo sin huésped: mismo tono que Airbnb pero más claro Y rayado (no se distingue solo por color, WCAG 1.4.1).
+  platformBlock: 'bg-[repeating-linear-gradient(135deg,#f3e4e1_0_6px,#ead5d1_6px_12px)] text-[#4a1f1c] [--stay-frame:#8e4a45] dark:bg-[repeating-linear-gradient(135deg,#3a2523_0_6px,#46302d_6px_12px)] dark:text-[#f6e1df] dark:[--stay-frame:#e6c3bd]',
 };
 /**
  * T-5677: marco por estancia. Cada día ocupado lleva borde arriba/abajo; el de entrada, borde izquierdo grueso y
@@ -20,8 +28,9 @@ const SOURCE_STYLE: Record<string, string> = {
 export function stayFrame(booking: { start: string; end: string }, day: string) {
   const next = new Date(day + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
   const first = day === booking.start, last = next.toISOString().slice(0, 10) === booking.end;
-  const boxShadow = ['inset 0 3px 0 rgba(0,0,0,0.35)', 'inset 0 -3px 0 rgba(0,0,0,0.35)',
-    ...(first ? ['inset 5px 0 0 rgba(0,0,0,0.6)'] : []), ...(last ? ['inset -5px 0 0 rgba(0,0,0,0.6)'] : [])].join(', ');
+  const color = 'var(--stay-frame, rgba(0,0,0,0.5))';
+  const boxShadow = [`inset 0 2px 0 ${color}`, `inset 0 -2px 0 ${color}`,
+    ...(first ? [`inset 5px 0 0 ${color}`] : []), ...(last ? [`inset -5px 0 0 ${color}`] : [])].join(', ');
   const rounded = first && last ? 'rounded-lg' : first ? 'rounded-l-lg rounded-r-none' : last ? 'rounded-r-lg rounded-l-none' : 'rounded-none';
   return { first, last, boxShadow, rounded };
 }
@@ -88,7 +97,7 @@ export default function CalendarBoard({ propiedades, bookings, canSync = false, 
       <h2 className="min-w-0 flex-1 text-center text-xl font-semibold capitalize">{new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(month)}</h2>
       <button type="button" aria-label={t('next')} onClick={()=>{setMonth(new Date(year,mes+1,1));}} className="h-11 w-11 shrink-0 rounded-lg border dark:border-gray-700">→</button>
     </div>
-    <div className="mb-6 flex flex-wrap gap-4 text-xs">{Object.entries(SOURCE_STYLE).map(([source,style])=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-3 w-3 rounded '+style}/>{t(source==='host'?'hostOrigin':source==='external'?'externalOrigin':source==='manual'?'directOrigin':source==='cleaning'?'cleaningOrigin':source==='platformBlock'?'externalBlock':source)}</span>)}</div>
+    <div className="mb-6 flex flex-wrap gap-4 text-xs">{Object.entries(SOURCE_STYLE).map(([source,style])=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-3.5 w-3.5 rounded border-2 border-[color:var(--stay-frame)] '+style}/>{t(source==='host'?'hostOrigin':source==='external'?'externalOrigin':source==='manual'?'directOrigin':source==='cleaning'?'cleaningOrigin':source==='platformBlock'?'externalBlock':source)}</span>)}</div>
     <p className="mb-4 text-sm">{t('hint')}</p>
     {message && <p role="status" className={message===t('unlocked')?'fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-xl border border-green-700 bg-white p-4 text-green-800 shadow-lg dark:border-green-400 dark:bg-gray-900 dark:text-green-300':'mb-4'}>{message}{message===t('unlocked')&&<button type="button" onClick={()=>setMessage('')} className="ml-3 min-h-11 underline">{t('dismissNotice')}</button>}</p>}
     <div className="space-y-10">{propiedades.map(p=><section key={p.id} className="min-w-0 rounded-2xl border bg-white p-2 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-6">

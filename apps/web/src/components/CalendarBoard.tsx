@@ -7,18 +7,18 @@ import { cleaningNoticeHref, isCleaningNoticeBooking, noticeDate } from '@/lib/c
 
 type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?: string | null; state?: string | null; destinationCity?: string | null; city?: string | null };
 type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; icalKind?: string | null; guestName: string | null; manualBlock: boolean; ownBlock: boolean };
-// T-5677 (revisión de ruido visual): rellenos mate claros con texto oscuro, derivados de la paleta café/papel.
-// Antes: rose-500/blue-500 con texto blanco (3.67:1 y 3.68:1, no pasaban WCAG AA) y 7 familias saturadas.
-// Contraste texto/relleno medido ≥ 8.5:1 (claro) y ≥ 8.4:1 (oscuro). --stay-frame = tono oscuro del marco por tipo.
+// T-5677 (revisión de ruido visual, paleta «Mar» elegida por el usuario): rellenos mate claros con texto oscuro,
+// sin rojos ni rosas. Antes: rose-500/blue-500 con texto blanco (3.67:1 y 3.68:1, no pasaban WCAG AA).
+// Contraste texto/relleno medido ≥ 8.9:1 (claro) y ≥ 8.4:1 (oscuro). --stay-frame = tono oscuro del marco por tipo.
 const SOURCE_STYLE: Record<string, string> = {
+  airbnb: 'bg-[#c6d8de] text-[#173440] [--stay-frame:#3d6878] dark:bg-[#24414b] dark:text-[#dcecf1] dark:[--stay-frame:#c6d8de]',
   manual: 'bg-[#e3d3c4] text-[#3b2a20] [--stay-frame:#654838] dark:bg-[#4a3a2e] dark:text-[#f3e7dc] dark:[--stay-frame:#e3d3c4]',
-  airbnb: 'bg-[#e6c3bd] text-[#4a1f1c] [--stay-frame:#8e4a45] dark:bg-[#5a2f2b] dark:text-[#f6e1df] dark:[--stay-frame:#e6c3bd]',
-  google: 'bg-[#cbd5de] text-[#1f2d3a] [--stay-frame:#4a5d70] dark:bg-[#2f3d4b] dark:text-[#e2eaf2] dark:[--stay-frame:#cbd5de]',
+  cleaning: 'bg-[#d3dfc9] text-[#24331a] [--stay-frame:#5b7346] dark:bg-[#33432a] dark:text-[#e2ecd9] dark:[--stay-frame:#d3dfc9]',
+  google: 'bg-[#d6d2e2] text-[#2a2540] [--stay-frame:#5e5680] dark:bg-[#37324a] dark:text-[#e8e4f2] dark:[--stay-frame:#d6d2e2]',
   host: 'bg-[#e6d6b2] text-[#3d2f12] [--stay-frame:#8a6a2a] dark:bg-[#4d3d1c] dark:text-[#f3e6c8] dark:[--stay-frame:#e6d6b2]',
   external: 'bg-[#d9d6cf] text-[#2b2a27] [--stay-frame:#6b675e] dark:bg-[#3d3c38] dark:text-[#ecebe7] dark:[--stay-frame:#d9d6cf]',
-  cleaning: 'bg-[#c9d9cc] text-[#1f3326] [--stay-frame:#4d6b48] dark:bg-[#2c4433] dark:text-[#dcebdf] dark:[--stay-frame:#c9d9cc]',
-  // Bloqueo sin huésped: mismo tono que Airbnb pero más claro Y rayado (no se distingue solo por color, WCAG 1.4.1).
-  platformBlock: 'bg-[repeating-linear-gradient(135deg,#f3e4e1_0_6px,#ead5d1_6px_12px)] text-[#4a1f1c] [--stay-frame:#8e4a45] dark:bg-[repeating-linear-gradient(135deg,#3a2523_0_6px,#46302d_6px_12px)] dark:text-[#f6e1df] dark:[--stay-frame:#e6c3bd]',
+  // Bloqueo sin huésped: gris neutro Y rayado (no se distingue solo por color, WCAG 1.4.1).
+  platformBlock: 'bg-[repeating-linear-gradient(135deg,#e4e1da_0_6px,#d8d4cb_6px_12px)] text-[#3a3833] [--stay-frame:#7a756a] dark:bg-[repeating-linear-gradient(135deg,#34332f_0_6px,#3d3c37_6px_12px)] dark:text-[#ecebe7] dark:[--stay-frame:#d9d6cf]',
 };
 /**
  * T-5677: marco por estancia. Cada día ocupado lleva borde arriba/abajo; el de entrada, borde izquierdo grueso y

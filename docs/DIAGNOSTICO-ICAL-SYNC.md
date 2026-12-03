@@ -197,3 +197,4 @@ Airbnb no marca «limpieza»: el tiempo de preparación llega como `Airbnb (Not 
   - **Antes:** 7 familias genéricas de Tailwind con saturación del 77 al 96 %. El número en blanco sobre `rose-500` (3.67:1) y sobre `blue-500` (3.68:1) **no pasaba WCAG AA**.
   - **Ahora:** rellenos mate claros derivados de la paleta café/papel, con texto oscuro (≥ 8.5:1 en claro y ≥ 8.4:1 en oscuro). El marco usa el tono oscuro de cada tipo (`--stay-frame`). Los bloqueos de la plataforma van rayados, para no distinguirse solo por el color (WCAG 1.4.1). La leyenda lleva un borde de ≥ 5:1 (WCAG 1.4.11).
   - Se revisó con capturas en claro y en oscuro.
+  - **Paleta final «Mar»** (elegida por el usuario entre tres opciones, sin rojos ni rosas): Airbnb azul petróleo `#c6d8de`, reserva directa café `#e3d3c4`, limpieza salvia `#d3dfc9`, Google lila gris `#d6d2e2` y bloqueo de la plataforma gris neutro rayado. Contraste del número ≥ 8.9:1 en claro y ≥ 8.4:1 en oscuro.

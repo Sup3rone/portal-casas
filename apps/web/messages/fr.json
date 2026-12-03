@@ -38,6 +38,8 @@
     "dark": "Activer le mode sombre"
   },
   "panel": {
+    "cleaningSource": "Ménage / préparation ({source})",
+    "externalBlockSource": "Blocage {source}",
     "heroVideoUploadFailed": "La vidéo n’a pas pu être ajoutée. Réessayez ; votre configuration précédente est conservée.",
     "presentationTitle": "Présentation du logement",
     "heroVideoLabel": "Vidéo de fond du bandeau principal (URL HTTPS)",
@@ -484,6 +486,8 @@
     "clearPhotos": "Utiliser les photos de la catégorie"
   },
   "occupationCalendar": {
+    "cleaningOrigin": "Ménage / préparation (déduit de la plateforme)",
+    "externalBlock": "Bloqué sur la plateforme (iCal), sans voyageur",
     "directOrigin": "Réservation directe",
     "hostOrigin": "Bloqué par la propriétaire",
     "externalOrigin": "Source externe (iCal)",
@@ -675,6 +679,7 @@
     "referrerAccountHelp": "Doit être un compte déjà inscrit sur le site. Dans « Mon compte », il verra ses codes, le nombre de demandes et de réservations générées par chacun et son % ; il n’a pas accès au panneau. Vide = aucun compte associé."
   },
   "bookingDetail": {
+    "confirmationCode": "Code de confirmation",
     "title": "Réservation",
     "back": "Retour aux réservations",
     "property": "Logement",
@@ -755,6 +760,8 @@
     "emailFooter": "E-mail automatique d’ALIA for Rent. Marquez le paiement comme « payé » ou l’entretien comme « en cours » dans l’écran Dépenses de chaque logement pour qu’il n’apparaisse plus."
   },
   "monthlyReport": {
+    "cleaningRow": "Ménage / préparation (déduit d’Airbnb)",
+    "cleaningNights": "Nuits de ménage / préparation : {count}",
     "navTitle": "Rapport mensuel",
     "title": "Rapport mensuel des commissions",
     "intro": "Réservations de vos logements par mois d’arrivée, avec leur détail et la commission de chaque partenaire.",

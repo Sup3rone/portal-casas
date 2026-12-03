@@ -38,6 +38,8 @@
     "dark": "Activar modo oscuro"
   },
   "panel": {
+    "cleaningSource": "Limpieza / preparación ({source})",
+    "externalBlockSource": "Bloqueo de {source}",
     "heroVideoUploadFailed": "No se pudo subir el video. Vuelve a intentar; la configuración anterior se conserva.",
     "presentationTitle": "Presentación de la propiedad",
     "heroVideoLabel": "Video de fondo del hero principal (URL HTTPS)",
@@ -483,6 +485,8 @@
     "clearPhotos": "Usar fotos de la categoría"
   },
   "occupationCalendar": {
+    "cleaningOrigin": "Limpieza / preparación (deducido de la plataforma)",
+    "externalBlock": "Bloqueado en la plataforma (iCal), sin huésped",
     "directOrigin": "Reserva directa",
     "hostOrigin": "Bloqueado por la propietaria",
     "externalOrigin": "Origen externo (iCal)",
@@ -674,6 +678,7 @@
     "referrerAccountHelp": "Debe ser una cuenta ya registrada en el sitio. Verá en «Mi cuenta» sus códigos, cuántas consultas y reservas generó cada uno y su %; no entra al panel. Vacío = sin cuenta ligada."
   },
   "bookingDetail": {
+    "confirmationCode": "Código de confirmación",
     "title": "Reserva",
     "back": "Volver a reservas",
     "property": "Propiedad",
@@ -754,6 +759,8 @@
     "emailFooter": "Correo automático de ALIA for Rent. Marca el pago como «pagado» o el mantenimiento como «en proceso» en la pantalla de Gastos de cada casa para que deje de aparecer."
   },
   "monthlyReport": {
+    "cleaningRow": "Limpieza / preparación (deducido de Airbnb)",
+    "cleaningNights": "Noches de limpieza / preparación: {count}",
     "navTitle": "Reporte mensual",
     "title": "Reporte mensual de comisiones",
     "intro": "Reservas de tus propiedades por mes de entrada, con su desglose y la comisión de cada colaborador referidor.",

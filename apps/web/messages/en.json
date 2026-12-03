@@ -38,6 +38,8 @@
     "dark": "Switch to dark mode"
   },
   "panel": {
+    "cleaningSource": "Cleaning / preparation ({source})",
+    "externalBlockSource": "{source} block",
     "heroVideoUploadFailed": "The video could not be uploaded. Try again; your previous configuration is preserved.",
     "presentationTitle": "Property presentation",
     "heroVideoLabel": "Main hero background video (HTTPS URL)",
@@ -483,6 +485,8 @@
     "clearPhotos": "Use category photos"
   },
   "occupationCalendar": {
+    "cleaningOrigin": "Cleaning / preparation (inferred from the platform)",
+    "externalBlock": "Blocked on the platform (iCal), no guest",
     "directOrigin": "Direct booking",
     "hostOrigin": "Blocked by the owner",
     "externalOrigin": "External source (iCal)",
@@ -674,6 +678,7 @@
     "referrerAccountHelp": "Must be an account already registered on the site. In “My account” they will see their codes, how many inquiries and bookings each one generated and their %; they do not get panel access. Empty = no linked account."
   },
   "bookingDetail": {
+    "confirmationCode": "Confirmation code",
     "title": "Booking",
     "back": "Back to bookings",
     "property": "Property",
@@ -754,6 +759,8 @@
     "emailFooter": "Automatic email from ALIA for Rent. Mark the payment as “paid” or the maintenance as “in progress” on each home’s Expenses screen so it stops showing up."
   },
   "monthlyReport": {
+    "cleaningRow": "Cleaning / preparation (inferred from Airbnb)",
+    "cleaningNights": "Cleaning / preparation nights: {count}",
     "navTitle": "Monthly report",
     "title": "Monthly commission report",
     "intro": "Bookings of your properties by check-in month, with their breakdown and each referring partner’s commission.",

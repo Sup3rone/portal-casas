@@ -2,18 +2,24 @@ import 'server-only';
 // T-4738: vista privada de una reserva con su desglose de precio. Solo ADMIN o el colaborador dueño de la
 // propiedad (managedResource, revalidado dentro de cada query). Los bloqueos (host-block) no son reservas.
 import { db, bookings, partners, properties, users } from '@portal/db';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, or } from 'drizzle-orm';
 import { AccessError, managedResource, type PropertyManager } from './property-access';
 import { PanelValidationError } from './panel-validation';
 import { validateBreakdown } from './booking-breakdown';
 
+/**
+ * Estancias reales: ni bloqueos del panel (host-block) ni bloqueos/limpiezas importados por iCal (T-5677).
+ * Las filas iCal sin clasificar (icalKind null) se siguen contando, como antes de T-5677.
+ */
+export const stayOnly = () => and(ne(bookings.source, 'host-block'), or(isNull(bookings.icalKind), eq(bookings.icalKind, 'reservation')));
+
 const scope = (id: string, manager: PropertyManager) =>
-  and(eq(bookings.id, id), ne(bookings.source, 'host-block'), managedResource(bookings.propertyId, manager));
+  and(eq(bookings.id, id), stayOnly(), managedResource(bookings.propertyId, manager));
 
 export async function getManagedBooking(id: string, manager: PropertyManager) {
   const [row] = await db.select({
     id: bookings.id, propertyId: bookings.propertyId, startDate: bookings.startDate, endDate: bookings.endDate, source: bookings.source,
-    rentAmount: bookings.rentAmount, cleaningCost: bookings.cleaningCost, taxes: bookings.taxes,
+    confirmationCode: bookings.confirmationCode, rentAmount: bookings.rentAmount, cleaningCost: bookings.cleaningCost, taxes: bookings.taxes,
     commissionPercent: bookings.commissionPercent, referredBy: partners.name,
     guestName: users.name, guestEmail: users.email,
     slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr,
@@ -28,12 +34,12 @@ export async function getManagedBooking(id: string, manager: PropertyManager) {
 export async function listManagedBookings(manager: PropertyManager) {
   return db.select({
     id: bookings.id, startDate: bookings.startDate, endDate: bookings.endDate, source: bookings.source,
-    rentAmount: bookings.rentAmount, cleaningCost: bookings.cleaningCost, taxes: bookings.taxes,
+    confirmationCode: bookings.confirmationCode, rentAmount: bookings.rentAmount, cleaningCost: bookings.cleaningCost, taxes: bookings.taxes,
     commissionPercent: bookings.commissionPercent, referredBy: partners.name,
     slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr,
   }).from(bookings).innerJoin(properties, eq(properties.id, bookings.propertyId))
     .leftJoin(partners, eq(partners.id, bookings.referredByPartnerId))
-    .where(and(ne(bookings.source, 'host-block'), managedResource(bookings.propertyId, manager)))
+    .where(and(stayOnly(), managedResource(bookings.propertyId, manager)))
     .orderBy(desc(bookings.startDate));
 }
 

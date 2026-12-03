@@ -3,13 +3,14 @@ import 'server-only';
 // este reporte: página, descarga, destinatarios y envío manual responden 404/403 a cualquier rol ≠ COLLABORATOR.
 // Datos personales: del huésped solo el nombre (sin correo ni teléfono), igual en pantalla, Excel y correo.
 import { db, bookings, partners, properties, reportDeliveries, users } from '@portal/db';
-import { and, desc, eq, gt, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, lt, sql } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { AccessError, managedResource, requirePropertyManager, type PropertyManager } from './property-access';
 import { PanelValidationError } from './panel-validation';
+import { stayOnly } from './booking-details';
 import { sendEmail } from '@/lib/mailer';
-import { buildMonthlyReport, isMonth, monthRange, type MonthlyReport, type ReportBooking } from './monthly-report';
+import { buildMonthlyReport, isMonth, monthRange, type MonthlyReport, type ReportBooking, type ReportCleaning } from './monthly-report';
 import { buildXlsx, type Row } from './xlsx';
 import { buildPdf } from './pdf';
 import { formatMoney } from './booking-breakdown';
@@ -41,11 +42,18 @@ export async function loadMonthlyReport(manager: PropertyManager, month: string,
     slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr,
   }).from(bookings).innerJoin(properties, eq(properties.id, bookings.propertyId))
     .leftJoin(users, eq(users.id, bookings.guestUserId)).leftJoin(partners, eq(partners.id, bookings.referredByPartnerId))
-    .where(and(ne(bookings.source, 'host-block'), managedResource(bookings.propertyId, manager),
+    .where(and(stayOnly(), managedResource(bookings.propertyId, manager),
       lt(bookings.startDate, end), gt(bookings.endDate, start),
       partnerId ? eq(bookings.referredByPartnerId, partnerId) : undefined));
-  return buildMonthlyReport(month, rows.map(({ slug, titleEs, titleEn, titleFr, ...row }): ReportBooking =>
-    ({ ...row, propertyTitle: title({ slug, titleEs, titleEn, titleFr }, locale) })));
+  // T-5677: limpiezas/preparación deducidas del iCal en el mes (no aplican al filtrar por referidor).
+  const cleaning = partnerId ? [] : await db.select({
+    id: bookings.id, propertyId: bookings.propertyId, startDate: bookings.startDate, endDate: bookings.endDate,
+    slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr,
+  }).from(bookings).innerJoin(properties, eq(properties.id, bookings.propertyId))
+    .where(and(eq(bookings.icalKind, 'cleaning'), managedResource(bookings.propertyId, manager), lt(bookings.startDate, end), gt(bookings.endDate, start)));
+  const named = <T extends { slug: string; titleEs: string | null; titleEn: string | null; titleFr: string | null }>({ slug, titleEs, titleEn, titleFr, ...row }: T) =>
+    ({ ...row, propertyTitle: title({ slug, titleEs, titleEn, titleFr }, locale) });
+  return buildMonthlyReport(month, rows.map((row): ReportBooking => named(row) as ReportBooking), cleaning.map(row => named(row) as ReportCleaning));
 }
 
 /** Colaboradores referidores presentes en las reservas del dueño (para el filtro). */
@@ -70,6 +78,10 @@ export async function reportSheet(report: MonthlyReport, locale: string) {
       rows.push({ cells: [line.propertyTitle, line.startDate, line.endDate, `${line.nightsThisMonth}/${line.nights}`, crossing,
         line.guestName ?? '', line.referredBy ?? '', money(line.rentAmount), money(line.cleaningCost), money(line.taxes), money(line.total),
         line.kind === 'entry' && line.commissionPercent != null ? { number: line.commissionPercent } : null, money(line.commission)] });
+    }
+    // T-5677: limpieza/preparación (deducida del iCal) bajo las reservas de la casa, sin importes.
+    for (const line of group.cleaning) {
+      rows.push({ cells: [line.propertyTitle, line.startDate, line.endDate, String(line.nightsThisMonth), t('cleaningRow'), '', '', null, null, null, null, null, null] });
     }
     rows.push({ bold: true, cells: [t('subtotal', { property: group.propertyTitle }), '', '', '', '', '', '', money(group.totals.rentAmount),
       money(group.totals.cleaningCost), money(group.totals.taxes), money(group.totals.total), null, money(group.totals.commission)] });

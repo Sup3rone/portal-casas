@@ -16,7 +16,7 @@ export default async function BookingsPage({ params }: { params: Promise<{ local
   return <section className="space-y-6">
     <div className="space-y-2"><h1 className="text-3xl font-semibold">{t('listTitle')}</h1><p>{t('listIntro')}</p></div>
     {!rows.length ? <p>{t('listEmpty')}</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-      <thead><tr>{(['property', 'dates', 'referral', 'rentAmount', 'cleaningCost', 'taxes', 'commissionAmount'] as const)
+      <thead><tr>{(['property', 'dates', 'confirmationCode', 'referral', 'rentAmount', 'cleaningCost', 'taxes', 'commissionAmount'] as const)
         .map(key => <th key={key} scope="col" className="p-2 align-bottom">{t(key)}</th>)}<th scope="col" className="p-2"><span className="sr-only">{t('open')}</span></th></tr></thead>
       <tbody>{rows.map(row => {
         const title = (locale === 'en' ? row.titleEn : locale === 'fr' ? row.titleFr : row.titleEs) || row.slug;
@@ -24,6 +24,7 @@ export default async function BookingsPage({ params }: { params: Promise<{ local
         return <tr key={row.id} className="border-t dark:border-gray-700">
           <td className="p-2 break-words">{title}</td>
           <td className="p-2 whitespace-nowrap">{day(row.startDate)} – {day(row.endDate)}</td>
+          <td className="p-2 whitespace-nowrap font-mono">{row.confirmationCode ?? '—'}</td>
           <td className="p-2">{row.referredBy ? `${row.referredBy} (${row.commissionPercent} %)` : '—'}</td>
           <td className="p-2 whitespace-nowrap">{formatMoney(row.rentAmount, locale)}</td>
           <td className="p-2 whitespace-nowrap">{formatMoney(row.cleaningCost, locale)}</td>

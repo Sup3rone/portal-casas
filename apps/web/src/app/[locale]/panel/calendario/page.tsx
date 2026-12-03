@@ -6,5 +6,6 @@ export const dynamic = 'force-dynamic';
 export default async function PanelCalendarPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const manager = await panelManager(locale);
-  return <CalendarBoard {...await occupationCalendar(manager, locale)} canSync={manager.role === 'ADMIN'} panelTouchTargets />;
+  // T-5675: todo gestor (ADMIN o colaborador) puede sincronizar; POST /api/ical/sync limita el sync a sus casas.
+  return <CalendarBoard {...await occupationCalendar(manager, locale)} canSync panelTouchTargets />;
 }

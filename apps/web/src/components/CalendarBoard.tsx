@@ -7,12 +7,35 @@ import { cleaningNoticeHref, isCleaningNoticeBooking, noticeDate } from '@/lib/c
 
 type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?: string | null; state?: string | null; destinationCity?: string | null; city?: string | null };
 type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; icalKind?: string | null; guestName: string | null; manualBlock: boolean; ownBlock: boolean };
+// T-5677 (revisión de ruido visual, paleta «Mar» elegida por el usuario): rellenos mate claros con texto oscuro,
+// sin rojos ni rosas. Antes: rose-500/blue-500 con texto blanco (3.67:1 y 3.68:1, no pasaban WCAG AA).
+// Contraste texto/relleno medido ≥ 8.9:1 (claro) y ≥ 8.4:1 (oscuro). --stay-frame = tono oscuro del marco por tipo.
 const SOURCE_STYLE: Record<string, string> = {
-  manual: 'bg-[var(--brand-brown)] text-white', airbnb: 'bg-rose-500 text-white', google: 'bg-blue-500 text-white',
-  host: 'bg-amber-700 text-white', external: 'bg-gray-600 text-white', cleaning: 'bg-teal-700 text-white',
+  airbnb: 'bg-[#c6d8de] text-[#173440] [--stay-frame:#3d6878] dark:bg-[#24414b] dark:text-[#dcecf1] dark:[--stay-frame:#c6d8de]',
+  manual: 'bg-[#e3d3c4] text-[#3b2a20] [--stay-frame:#654838] dark:bg-[#4a3a2e] dark:text-[#f3e7dc] dark:[--stay-frame:#e3d3c4]',
+  cleaning: 'bg-[#d3dfc9] text-[#24331a] [--stay-frame:#5b7346] dark:bg-[#33432a] dark:text-[#e2ecd9] dark:[--stay-frame:#d3dfc9]',
+  google: 'bg-[#d6d2e2] text-[#2a2540] [--stay-frame:#5e5680] dark:bg-[#37324a] dark:text-[#e8e4f2] dark:[--stay-frame:#d6d2e2]',
+  host: 'bg-[#e6d6b2] text-[#3d2f12] [--stay-frame:#8a6a2a] dark:bg-[#4d3d1c] dark:text-[#f3e6c8] dark:[--stay-frame:#e6d6b2]',
+  external: 'bg-[#d9d6cf] text-[#2b2a27] [--stay-frame:#6b675e] dark:bg-[#3d3c38] dark:text-[#ecebe7] dark:[--stay-frame:#d9d6cf]',
+  // Bloqueo sin huésped: gris neutro Y rayado (no se distingue solo por color, WCAG 1.4.1).
+  platformBlock: 'bg-[repeating-linear-gradient(135deg,#e4e1da_0_6px,#d8d4cb_6px_12px)] text-[#3a3833] [--stay-frame:#7a756a] dark:bg-[repeating-linear-gradient(135deg,#34332f_0_6px,#3d3c37_6px_12px)] dark:text-[#ecebe7] dark:[--stay-frame:#d9d6cf]',
 };
+/**
+ * T-5677: marco por estancia. Cada día ocupado lleva borde arriba/abajo; el de entrada, borde izquierdo grueso y
+ * el de la última noche, borde derecho grueso (y sus esquinas redondeadas). Así dos estancias seguidas del mismo
+ * color se leen como bloques separados.
+ */
+export function stayFrame(booking: { start: string; end: string }, day: string) {
+  const next = new Date(day + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
+  const first = day === booking.start, last = next.toISOString().slice(0, 10) === booking.end;
+  const color = 'var(--stay-frame, rgba(0,0,0,0.5))';
+  const boxShadow = [`inset 0 2px 0 ${color}`, `inset 0 -2px 0 ${color}`,
+    ...(first ? [`inset 5px 0 0 ${color}`] : []), ...(last ? [`inset -5px 0 0 ${color}`] : [])].join(', ');
+  const rounded = first && last ? 'rounded-lg' : first ? 'rounded-l-lg rounded-r-none' : last ? 'rounded-r-lg rounded-l-none' : 'rounded-none';
+  return { first, last, boxShadow, rounded };
+}
 export function isUnlockableBlock(booking: Booking) { return booking.source === 'host-block' && Boolean(booking.id); }
-function origin(booking: Booking) { return booking.manualBlock || booking.source === 'host-block' ? 'host' : booking.icalKind === 'cleaning' ? 'cleaning' : booking.source === 'manual' ? 'manual' : booking.source === 'airbnb' || booking.source === 'google' ? booking.source : 'external'; }
+function origin(booking: Booking) { return booking.manualBlock || booking.source === 'host-block' ? 'host' : booking.icalKind === 'cleaning' ? 'cleaning' : booking.icalKind === 'block' ? 'platformBlock' : booking.source === 'manual' ? 'manual' : booking.source === 'airbnb' || booking.source === 'google' ? booking.source : 'external'; }
 function iso(d: Date) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function bookingDelDia(bs: Booking[], id: string, day: string) { return bs.find(b=>b.propertyId===id && day>=b.start && day<b.end); }
 
@@ -74,7 +97,7 @@ export default function CalendarBoard({ propiedades, bookings, canSync = false, 
       <h2 className="min-w-0 flex-1 text-center text-xl font-semibold capitalize">{new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(month)}</h2>
       <button type="button" aria-label={t('next')} onClick={()=>{setMonth(new Date(year,mes+1,1));}} className="h-11 w-11 shrink-0 rounded-lg border dark:border-gray-700">→</button>
     </div>
-    <div className="mb-6 flex flex-wrap gap-4 text-xs">{Object.entries(SOURCE_STYLE).map(([source,style])=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-3 w-3 rounded '+style}/>{t(source==='host'?'hostOrigin':source==='external'?'externalOrigin':source==='manual'?'directOrigin':source==='cleaning'?'cleaningOrigin':source)}</span>)}</div>
+    <div className="mb-6 flex flex-wrap gap-4 text-xs">{Object.entries(SOURCE_STYLE).map(([source,style])=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-3.5 w-3.5 rounded border-2 border-[color:var(--stay-frame)] '+style}/>{t(source==='host'?'hostOrigin':source==='external'?'externalOrigin':source==='manual'?'directOrigin':source==='cleaning'?'cleaningOrigin':source==='platformBlock'?'externalBlock':source)}</span>)}</div>
     <p className="mb-4 text-sm">{t('hint')}</p>
     {message && <p role="status" className={message===t('unlocked')?'fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-xl border border-green-700 bg-white p-4 text-green-800 shadow-lg dark:border-green-400 dark:bg-gray-900 dark:text-green-300':'mb-4'}>{message}{message===t('unlocked')&&<button type="button" onClick={()=>setMessage('')} className="ml-3 min-h-11 underline">{t('dismissNotice')}</button>}</p>}
     <div className="space-y-10">{propiedades.map(p=><section key={p.id} className="min-w-0 rounded-2xl border bg-white p-2 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-6">
@@ -87,13 +110,15 @@ export default function CalendarBoard({ propiedades, bookings, canSync = false, 
         const source=booking?origin(booking):undefined;
         const tooltip=booking ? description(booking) : t('free');
         const selected=selection?.id===p.id && day>=selection.start && day<=(selection.end||selection.start);
+        const frame=booking?stayFrame(booking,day):null;
         return <button type="button" key={day} title={booking?undefined:tooltip} aria-label={day+' · '+tooltip} aria-pressed={selected} aria-disabled={busy}
           aria-describedby={booking&&detail?.id===p.id&&detail.day===day?'calendar-info-'+p.id:undefined}
           onMouseEnter={()=>{if(booking)setDetail({id:p.id,day});}}
           onFocus={()=>{if(booking)setDetail({id:p.id,day});}}
           onKeyDown={event=>{if(event.key==='Escape')setDetail(null);}}
           onClick={()=>{if(booking)setDetail({id:p.id,day});else if(!busy)choose(p.id,day);}}
-          className={'flex h-11 min-w-0 items-center justify-center rounded-lg text-sm font-medium '+(booking?(SOURCE_STYLE[source||'']||'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100'):selected?'bg-green-700 text-white ring-2 ring-green-500':'bg-gray-50 text-gray-500 dark:bg-gray-950 dark:text-gray-300')}>{d.getDate()}</button>;
+          style={frame?{boxShadow:frame.boxShadow}:undefined} data-stay-start={frame?.first||undefined} data-stay-end={frame?.last||undefined}
+          className={'flex h-11 min-w-0 items-center justify-center text-sm font-medium '+(frame?frame.rounded+' ':'rounded-lg ')+(booking?(SOURCE_STYLE[source||'']||'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100'):selected?'bg-green-700 text-white ring-2 ring-green-500':'bg-gray-50 text-gray-500 dark:bg-gray-950 dark:text-gray-300')}>{d.getDate()}</button>;
       })}</div>
       </div>
       {detail?.id===p.id&&<div className="mt-4 min-w-0 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-950" onKeyDown={event=>{if(event.key==='Escape')setDetail(null);}}>

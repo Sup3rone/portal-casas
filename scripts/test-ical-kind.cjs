@@ -126,6 +126,16 @@ const reservedDesc = code => `Reservation URL: https://www.airbnb.com/hosting/re
     const filtered = await report.loadMonthlyReport(ADMIN, '2027-02', 'partner-x');
     assert.ok(filtered.groups.every(g => !g.cleaning.length));
 
+    // Calendario: marco por estancia (como el 23→26 dic de arian): entrada, medio, última noche; una noche = ambos.
+    const { stayFrame } = load('apps/web/src/components/CalendarBoard.tsx');
+    const stay = { start: '2026-12-23', end: '2026-12-26' };
+    assert.deepEqual(['2026-12-23', '2026-12-24', '2026-12-25'].map(d => { const f = stayFrame(stay, d); return [f.first, f.last, f.rounded]; }),
+      [[true, false, 'rounded-l-lg rounded-r-none'], [false, false, 'rounded-none'], [false, true, 'rounded-r-lg rounded-l-none']]);
+    const one = stayFrame({ start: '2026-12-27', end: '2026-12-28' }, '2026-12-27');
+    assert.deepEqual([one.first, one.last, one.rounded], [true, true, 'rounded-lg']);
+    assert.match(stayFrame(stay, '2026-12-23').boxShadow, /inset 5px 0 0/); assert.match(stayFrame(stay, '2026-12-25').boxShadow, /inset -5px 0 0/);
+    assert.deepEqual(stayFrame({ start: '2026-12-28', end: '2027-01-02' }, '2027-01-01').last, true, 'Cruza de año');
+
     // Textos es/en/fr y SQL con rollback.
     for (const lang of ['es', 'en', 'fr']) {
       const t = JSON.parse(fs.readFileSync(`apps/web/messages/${lang}.json`, 'utf8'));

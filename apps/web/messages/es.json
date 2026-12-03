@@ -861,7 +861,10 @@
     "errors": {
       "TIMEOUT": "la plataforma tardó demasiado en responder",
       "NOT_A_CALENDAR": "el enlace no devolvió un calendario",
-      "FETCH_FAILED": "no se pudo descargar el enlace"
+      "FETCH_FAILED": "no se pudo descargar el enlace",
+      "TRUNCATED": "el calendario llegó incompleto",
+      "TOO_LARGE": "el archivo del calendario es demasiado grande",
+      "EMPTY_FEED": "el calendario llegó vacío; si sigue vacío en una sincronización 30 minutos después o más, se liberarán las fechas futuras"
     }
   },
   "about": {

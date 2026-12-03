@@ -27,6 +27,34 @@ const readFeeds = [];
 const queryLog = [];
 const moduleMocks = new Map();
 function mockModule(name, value) { moduleMocks.set(name, value); }
+// T-5674: el sync descarga el .ics con fetch (tope de tamaño, END:VCALENDAR) y lo parsea con node-ical.sync.parseICS.
+// Los tests siguen declarando calendarios con mockModule('node-ical', { fromURL }): las peticiones que piden
+// text/calendar se responden con ese fromURL. Si devuelve texto, se sirve tal cual (y lo parsea node-ical real);
+// si devuelve un objeto ya parseado, viaja con una ficha y parseICS lo devuelve. { __finalUrl, text } simula redirección.
+const parsedFeeds = new Map();
+let feedToken = 0;
+const defaultFromURL = async url => {
+  readFeeds.push(url);
+  return { vcalendar: { type: 'VCALENDAR' }, test: { type: 'VEVENT', start: new Date('2027-02-01'), end: new Date('2027-02-03'), uid: 'test' } };
+};
+const nativeFetch = global.fetch;
+global.fetch = async (input, init) => {
+  if (!new Headers(init?.headers).get('accept')?.includes('text/calendar')) return nativeFetch(input, init);
+  const value = await (moduleMocks.get('node-ical')?.fromURL ?? defaultFromURL)(String(input));
+  if (value && typeof value === 'object' && '__finalUrl' in value) {
+    return Object.defineProperty(new Response(value.text), 'url', { value: value.__finalUrl });
+  }
+  if (typeof value === 'string') return new Response(value);
+  const token = `t${++feedToken}`;
+  parsedFeeds.set(token, value);
+  return new Response(`BEGIN:VCALENDAR\r\nX-PORTAL-TEST:${token}\r\nEND:VCALENDAR\r\n`);
+};
+function icalModule() {
+  return { ...(moduleMocks.get('node-ical') ?? {}), sync: { parseICS: text => {
+    const token = /X-PORTAL-TEST:(\S+)/.exec(text)?.[1];
+    return token ? parsedFeeds.get(token) : req('node-ical').sync.parseICS(text);
+  } } };
+}
 function load(file, source) {
   file = path.resolve(root, file);
   if (cache.has(file)) return cache.get(file).exports;
@@ -36,6 +64,7 @@ function load(file, source) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   function localRequire(name) {
+    if (name === 'node-ical') return icalModule();
     if (moduleMocks.has(name)) return moduleMocks.get(name);
     if (name.endsWith('.module.css')) return new Proxy({}, { get: (_, key) => key === '__esModule' ? false : String(key) });
     if (name === 'server-only') return {};
@@ -63,10 +92,6 @@ function load(file, source) {
         return req('next-intl').createTranslator({ locale, messages, namespace: typeof options === 'string' ? options : options?.namespace, onError(error) { throw error; } });
       },
     };
-    if (name === 'node-ical') return { fromURL: async url => {
-      readFeeds.push(url);
-      return { vcalendar: { type: 'VCALENDAR' }, test: { type: 'VEVENT', start: new Date('2027-02-01'), end: new Date('2027-02-03'), uid: 'test' } };
-    } };
     if (name.startsWith('@/') || name.startsWith('.')) {
       const target = name.startsWith('@/') ? path.join(root, 'apps/web/src', name.slice(2)) : path.resolve(path.dirname(file), name);
       return load(target + (fs.existsSync(target + '.ts') ? '.ts' : '.tsx'));

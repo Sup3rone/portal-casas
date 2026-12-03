@@ -60,7 +60,7 @@ export default function IcalFeedsEditor({ propertyId, feeds, notice }: { propert
       </form> : <>
         <p className="break-all"><span className="font-semibold">{t(`sources.${sources.includes(feed.source as typeof sources[number]) ? feed.source : 'other'}`)}</span> · <code>{maskIcalUrl(feed.url)}</code></p>
         <p className="text-sm text-gray-600 dark:text-gray-300">{t('imported', { count: feed.imported })} · {feed.lastSyncedAt ? t('lastSynced', { when: stamp(feed.lastSyncedAt) }) : t('neverSynced')}</p>
-        {feedHealth(feed) === 'error' && <p role="alert" className="text-sm text-red-800 dark:text-red-300">{t('lastFailed', { when: feed.lastAttemptAt ? stamp(feed.lastAttemptAt) : '—', error: t(`errors.${['TIMEOUT', 'NOT_A_CALENDAR'].includes(feed.lastError ?? '') ? feed.lastError : 'FETCH_FAILED'}`) })}</p>}
+        {feedHealth(feed) === 'error' && <p role="alert" className="text-sm text-red-800 dark:text-red-300">{t('lastFailed', { when: feed.lastAttemptAt ? stamp(feed.lastAttemptAt) : '—', error: t(`errors.${['TIMEOUT', 'NOT_A_CALENDAR', 'TRUNCATED', 'TOO_LARGE', 'EMPTY_FEED'].includes(feed.lastError ?? '') ? feed.lastError : 'FETCH_FAILED'}`) })}</p>}
         {feedHealth(feed) === 'stale' && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">{t('stale')}</p>}
         <div className="flex flex-wrap gap-3">
           <button type="button" disabled={busy} className={secondary} onClick={() => setEditing({ id: feed.id, url: feed.url, source: sources.includes(feed.source as typeof sources[number]) ? feed.source : 'other' })}>{t('edit')}</button>

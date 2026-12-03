@@ -79,8 +79,15 @@ export default async function MonthlyReportPage({ params, searchParams }: {
             <td className="p-2 whitespace-nowrap">{line.kind === 'entry' && line.commissionPercent != null ? `${line.commissionPercent} %` : '—'}</td>
             <td className="p-2 whitespace-nowrap">{money(line.commission)}</td>
           </tr>)}
+          {/* T-5677: limpieza/preparación deducida del iCal; sin importes ni comisión. */}
+          {group.cleaning.map(line => <tr key={`${line.id}-cleaning`} data-cleaning="" className="border-t align-top bg-teal-50 dark:border-gray-700 dark:bg-teal-950/40">
+            <td className="p-2 whitespace-nowrap">{day(line.startDate)} – {day(line.endDate)}
+              <span className="mt-1 block rounded bg-teal-100 px-1 text-xs text-teal-900 dark:bg-teal-900/50 dark:text-teal-100">{t('cleaningRow')}</span>
+            </td>
+            <td className="p-2 text-gray-600 dark:text-gray-300" colSpan={8}>{t('cleaningNights', { count: line.nightsThisMonth })}</td>
+          </tr>)}
           <tr className="border-t font-semibold dark:border-gray-700">
-            <td className="p-2" colSpan={3}>{t('subtotal', { property: group.propertyTitle })}</td>
+            <td className="p-2" colSpan={3}>{t('subtotal', { property: group.propertyTitle })}{group.cleaningNights > 0 && <span className="block text-xs font-normal">{t('cleaningNights', { count: group.cleaningNights })}</span>}</td>
             <td className="p-2 whitespace-nowrap">{money(group.totals.rentAmount)}</td><td className="p-2 whitespace-nowrap">{money(group.totals.cleaningCost)}</td>
             <td className="p-2 whitespace-nowrap">{money(group.totals.taxes)}</td><td className="p-2 whitespace-nowrap">{money(group.totals.total)}</td>
             <td className="p-2" /><td className="p-2 whitespace-nowrap">{money(group.totals.commission)}</td>

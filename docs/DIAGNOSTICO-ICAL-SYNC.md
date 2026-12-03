@@ -183,3 +183,12 @@ Cambio:
 - **Código:** `confirmationCode()` lo saca solo de enlaces `airbnb.*/hosting/reservations/details/…`. Ni el enlace ni los dígitos del teléfono se guardan.
 - **Bloqueos (`icalKind = 'block'`):** quedan fuera de `/panel/reservas`, del detalle, del reporte mensual y del aviso de limpieza (`stayOnly()` en `booking-details.ts`). En el calendario siguen ocupando las fechas, con la etiqueta «Bloqueado en la plataforma». En Consultas y en la ficha de la propiedad aparecen como «Bloqueo de airbnb».
 - **Pruebas:** `scripts/test-ical-kind.cjs`, con un fixture sintético de la misma estructura.
+
+### T-5677 (ampliación): días de limpieza / preparación
+
+Airbnb no marca «limpieza»: el tiempo de preparación llega como `Airbnb (Not available)`. En arian, los 4 bloqueos de 1 noche caían justo antes de una entrada o justo después de una salida.
+
+- **Regla deducida** (`markCleaning`, `ical-sync.ts`): un bloqueo de 1 a 2 noches (`CLEANING_MAX_NIGHTS`) que termina el día de entrada de una reserva del **mismo feed**, o empieza el día de su salida, se guarda como `icalKind = 'cleaning'`. Lo demás sigue como bloqueo. Es una inferencia: un bloqueo manual corto pegado a una reserva también se leería como limpieza.
+- **Calendario:** color propio (teal) y la leyenda «Limpieza / preparación (deducido de la plataforma)». Sigue ocupando las fechas.
+- **Reporte mensual** (panel, Excel y PDF): en cada casa, una fila por limpieza (fechas, noches del mes, «Limpieza / preparación (deducido de Airbnb)») debajo de sus reservas. Sin importes, no cuenta como reserva y no cambia los subtotales. En el panel se muestra además el total de noches de limpieza de la casa. Con filtro por referidor no se listan.
+- Fuera de Reservas y sin aviso de limpieza propio. El CHECK del SQL admite `'cleaning'`.

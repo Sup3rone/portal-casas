@@ -9,10 +9,10 @@ type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?:
 type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; icalKind?: string | null; guestName: string | null; manualBlock: boolean; ownBlock: boolean };
 const SOURCE_STYLE: Record<string, string> = {
   manual: 'bg-[var(--brand-brown)] text-white', airbnb: 'bg-rose-500 text-white', google: 'bg-blue-500 text-white',
-  host: 'bg-amber-700 text-white', external: 'bg-gray-600 text-white',
+  host: 'bg-amber-700 text-white', external: 'bg-gray-600 text-white', cleaning: 'bg-teal-700 text-white',
 };
 export function isUnlockableBlock(booking: Booking) { return booking.source === 'host-block' && Boolean(booking.id); }
-function origin(booking: Booking) { return booking.manualBlock || booking.source === 'host-block' ? 'host' : booking.source === 'manual' ? 'manual' : booking.source === 'airbnb' || booking.source === 'google' ? booking.source : 'external'; }
+function origin(booking: Booking) { return booking.manualBlock || booking.source === 'host-block' ? 'host' : booking.icalKind === 'cleaning' ? 'cleaning' : booking.source === 'manual' ? 'manual' : booking.source === 'airbnb' || booking.source === 'google' ? booking.source : 'external'; }
 function iso(d: Date) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function bookingDelDia(bs: Booking[], id: string, day: string) { return bs.find(b=>b.propertyId===id && day>=b.start && day<b.end); }
 
@@ -26,7 +26,7 @@ export default function CalendarBoard({ propiedades, bookings, canSync = false, 
   const visibleBookings=bookings.filter(b=>b.source!=='host-block'||!b.id||!removed.includes(b.id));
   const formatDate=(day:string)=>new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(day+'T12:00:00'));
   function description(booking:Booking) {
-    const label=booking.manualBlock||booking.source==='host-block' ? t('hostOrigin') : booking.source==='manual' ? t('directOrigin') : booking.icalKind==='block' ? t('externalBlock') : t('externalOrigin');
+    const label=booking.manualBlock||booking.source==='host-block' ? t('hostOrigin') : booking.source==='manual' ? t('directOrigin') : booking.icalKind==='cleaning' ? t('cleaningOrigin') : booking.icalKind==='block' ? t('externalBlock') : t('externalOrigin');
     const guest=booking.source==='manual'&&!booking.manualBlock ? ' · '+t('reservedBy',{name:booking.guestName||t('unknownGuest')}) : '';
     const platform=booking.source==='airbnb'||booking.source==='google' ? ' · '+t(booking.source) : '';
     return label+guest+platform+' · '+t('range',{start:formatDate(booking.start),end:formatDate(booking.end)})+(isUnlockableBlock(booking)?'':' · '+t('readOnly'));
@@ -74,7 +74,7 @@ export default function CalendarBoard({ propiedades, bookings, canSync = false, 
       <h2 className="min-w-0 flex-1 text-center text-xl font-semibold capitalize">{new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(month)}</h2>
       <button type="button" aria-label={t('next')} onClick={()=>{setMonth(new Date(year,mes+1,1));}} className="h-11 w-11 shrink-0 rounded-lg border dark:border-gray-700">→</button>
     </div>
-    <div className="mb-6 flex flex-wrap gap-4 text-xs">{Object.entries(SOURCE_STYLE).map(([source,style])=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-3 w-3 rounded '+style}/>{t(source==='host'?'hostOrigin':source==='external'?'externalOrigin':source==='manual'?'directOrigin':source)}</span>)}</div>
+    <div className="mb-6 flex flex-wrap gap-4 text-xs">{Object.entries(SOURCE_STYLE).map(([source,style])=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-3 w-3 rounded '+style}/>{t(source==='host'?'hostOrigin':source==='external'?'externalOrigin':source==='manual'?'directOrigin':source==='cleaning'?'cleaningOrigin':source)}</span>)}</div>
     <p className="mb-4 text-sm">{t('hint')}</p>
     {message && <p role="status" className={message===t('unlocked')?'fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-xl border border-green-700 bg-white p-4 text-green-800 shadow-lg dark:border-green-400 dark:bg-gray-900 dark:text-green-300':'mb-4'}>{message}{message===t('unlocked')&&<button type="button" onClick={()=>setMessage('')} className="ml-3 min-h-11 underline">{t('dismissNotice')}</button>}</p>}
     <div className="space-y-10">{propiedades.map(p=><section key={p.id} className="min-w-0 rounded-2xl border bg-white p-2 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-6">

@@ -55,8 +55,11 @@ export type ReportLine = ReportBooking & {
   total: string | null; commission: string | null;
 };
 export type ReportTotals = { rentAmount: string; cleaningCost: string; taxes: string; total: string; commission: string; bookings: number };
-export type PropertyGroup = { propertyId: string; propertyTitle: string; lines: ReportLine[]; totals: ReportTotals };
-export type MonthlyReport = { month: string; groups: PropertyGroup[]; totals: ReportTotals };
+/** T-5677: día(s) de limpieza/preparación deducidos del iCal (bloqueo corto pegado a una reserva). Sin importes. */
+export type ReportCleaning = { id: string; propertyId: string; propertyTitle: string; startDate: string; endDate: string };
+export type CleaningLine = ReportCleaning & { nightsThisMonth: number };
+export type PropertyGroup = { propertyId: string; propertyTitle: string; lines: ReportLine[]; totals: ReportTotals; cleaning: CleaningLine[]; cleaningNights: number };
+export type MonthlyReport = { month: string; groups: PropertyGroup[]; totals: ReportTotals; cleaningNights: number };
 
 const sum = (values: (string | null)[]) => breakdownTotal(values) ?? '0.00';
 function totalsOf(lines: ReportLine[]): ReportTotals {
@@ -68,8 +71,11 @@ function totalsOf(lines: ReportLine[]): ReportTotals {
   };
 }
 
-/** Recibe las reservas que tocan el mes (startDate < fin y endDate > inicio) y arma grupos y totales. */
-export function buildMonthlyReport(month: string, rows: ReportBooking[]): MonthlyReport {
+/**
+ * Recibe las reservas que tocan el mes (startDate < fin y endDate > inicio) y arma grupos y totales.
+ * T-5677: `cleaning` (opcional) son las limpiezas del mes; van en su casa, sin importes y sin contar como reservas.
+ */
+export function buildMonthlyReport(month: string, rows: ReportBooking[], cleaning: ReportCleaning[] = []): MonthlyReport {
   const { start, end } = monthRange(month);
   const lines: ReportLine[] = rows
     .filter(row => row.startDate < end && row.endDate > start && nightsInMonth(row.startDate, row.endDate, month) > 0)
@@ -84,8 +90,20 @@ export function buildMonthlyReport(month: string, rows: ReportBooking[]): Monthl
             nightsOtherMonths: nights - nightsThisMonth, countedIn: row.startDate.slice(0, 7), total: null, commission: null };
     })
     .sort((a, b) => a.propertyTitle.localeCompare(b.propertyTitle, 'es') || a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id));
-  const byProperty = new Map<string, ReportLine[]>();
-  for (const line of lines) byProperty.set(line.propertyId, [...(byProperty.get(line.propertyId) ?? []), line]);
-  const groups = [...byProperty.values()].map(group => ({ propertyId: group[0].propertyId, propertyTitle: group[0].propertyTitle, lines: group, totals: totalsOf(group) }));
-  return { month, groups, totals: totalsOf(lines) };
+  const cleaningLines: CleaningLine[] = cleaning
+    .map(row => ({ ...row, nightsThisMonth: nightsInMonth(row.startDate, row.endDate, month) }))
+    .filter(row => row.nightsThisMonth > 0)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id));
+  const byProperty = new Map<string, { propertyTitle: string; lines: ReportLine[]; cleaning: CleaningLine[] }>();
+  const slot = (propertyId: string, propertyTitle: string) => {
+    if (!byProperty.has(propertyId)) byProperty.set(propertyId, { propertyTitle, lines: [], cleaning: [] });
+    return byProperty.get(propertyId)!;
+  };
+  for (const line of lines) slot(line.propertyId, line.propertyTitle).lines.push(line);
+  for (const line of cleaningLines) slot(line.propertyId, line.propertyTitle).cleaning.push(line);
+  const groups = [...byProperty.entries()]
+    .map(([propertyId, group]) => ({ propertyId, propertyTitle: group.propertyTitle, lines: group.lines, totals: totalsOf(group.lines),
+      cleaning: group.cleaning, cleaningNights: group.cleaning.reduce((n, c) => n + c.nightsThisMonth, 0) }))
+    .sort((a, b) => a.propertyTitle.localeCompare(b.propertyTitle, 'es') || a.propertyId.localeCompare(b.propertyId));
+  return { month, groups, totals: totalsOf(lines), cleaningNights: groups.reduce((n, g) => n + g.cleaningNights, 0) };
 }

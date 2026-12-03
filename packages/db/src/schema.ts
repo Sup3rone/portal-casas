@@ -179,8 +179,9 @@ export const bookings = pgTable('Booking', {
   guestUserId: text('guestUserId').references(() => users.id),
   // T-4680: UID del VEVENT (+RECURRENCE-ID) para que el sync iCal sea idempotente.
   icalUid: text('icalUid'),
-  // T-5677: tipo según el SUMMARY del .ics (Airbnb: «Reserved» / «Airbnb (Not available)»); null = sin clasificar.
-  icalKind: text('icalKind').$type<'reservation' | 'block'>(),
+  // T-5677: tipo según el SUMMARY del .ics (Airbnb: «Reserved» / «Airbnb (Not available)»); 'cleaning' = bloqueo corto
+  // pegado a una reserva (deducido, ver ical-sync.ts markCleaning); null = sin clasificar.
+  icalKind: text('icalKind').$type<'reservation' | 'block' | 'cleaning'>(),
   // T-5677: código de confirmación sacado del enlace de la reserva (nunca se guarda el enlace ni el teléfono).
   confirmationCode: text('confirmationCode'),
   // T-4736: copiada de la consulta al confirmar la reserva; null = sin atribución.
@@ -198,7 +199,7 @@ export const bookings = pgTable('Booking', {
   check('Booking_rentAmount_check', sql`${table.rentAmount} is null or ${table.rentAmount} >= 0`),
   check('Booking_cleaningCost_check', sql`${table.cleaningCost} is null or ${table.cleaningCost} >= 0`),
   check('Booking_taxes_check', sql`${table.taxes} is null or ${table.taxes} >= 0`),
-  check('Booking_icalKind_check', sql`${table.icalKind} is null or ${table.icalKind} in ('reservation', 'block')`),
+  check('Booking_icalKind_check', sql`${table.icalKind} is null or ${table.icalKind} in ('reservation', 'block', 'cleaning')`),
   uniqueIndex('Booking_referralMessageId_unique').on(table.referralMessageId).where(sql`${table.referralMessageId} is not null`), foreignKey({
   name: 'Booking_icalFeed_property_fk',
   columns: [table.icalFeedId, table.propertyId],

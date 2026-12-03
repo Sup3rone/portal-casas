@@ -1,4 +1,4 @@
--- T-5677 (Airbnb F2): tipo de evento iCal (reserva / bloqueo) y código de confirmación en "Booking".
+-- T-5677 (Airbnb F2): tipo de evento iCal (reserva / bloqueo / limpieza deducida) y código de confirmación en "Booking".
 -- Aplicar MANUALMENTE: primero en la base de ensayo, verificar, y después en producción ANTES de desplegar el
 -- código (el sync escribe estas columnas: sin ellas, sincronizar falla). No fue ejecutado por el agente.
 -- Aditivo: dos columnas NULL y un CHECK; no modifica filas. Las filas iCal existentes quedan sin clasificar
@@ -8,7 +8,7 @@ ALTER TABLE "Booking" ADD COLUMN IF NOT EXISTS "icalKind" text;
 ALTER TABLE "Booking" ADD COLUMN IF NOT EXISTS "confirmationCode" text;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Booking_icalKind_check') THEN
-    ALTER TABLE "Booking" ADD CONSTRAINT "Booking_icalKind_check" CHECK ("icalKind" IS NULL OR "icalKind" IN ('reservation', 'block'));
+    ALTER TABLE "Booking" ADD CONSTRAINT "Booking_icalKind_check" CHECK ("icalKind" IS NULL OR "icalKind" IN ('reservation', 'block', 'cleaning'));
   END IF;
 END $$;
 COMMIT;

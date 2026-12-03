@@ -40,7 +40,7 @@ const reservedDesc = code => `Reservation URL: https://www.airbnb.com/hosting/re
     // Sync con el parser real: guarda tipo y código; ni enlace ni teléfono.
     calendars.fa = ics([
       ['r1@airbnb.com', '20270110', '20270113', 'Reserved', reservedDesc('HMAB12CD34')],
-      ['b1@airbnb.com', '20270113', '20270115', 'Airbnb (Not available)'],
+      ['b1@airbnb.com', '20270114', '20270117', 'Airbnb (Not available)'],
       ['o1@example.invalid', '20270120', '20270121', 'Evento sin tipo'],
     ]);
     const out = await runner.syncFeed({ id: 'fa', propertyId: 'pa', url: 'fa', source: 'airbnb' }, sql`true`, 8_000, new Date('2026-12-03T18:00:00Z'));
@@ -52,11 +52,11 @@ const reservedDesc = code => `Reservation URL: https://www.airbnb.com/hosting/re
 
     // Si Airbnb convierte el bloqueo en reserva (mismo UID), se actualiza el tipo.
     calendars.fa = ics([['r1@airbnb.com', '20270110', '20270113', 'Reserved', reservedDesc('HMAB12CD34')],
-      ['b1@airbnb.com', '20270113', '20270115', 'Reserved', reservedDesc('HMZZ98YY76')], ['o1@example.invalid', '20270120', '20270121', 'Evento sin tipo']]);
+      ['b1@airbnb.com', '20270114', '20270117', 'Reserved', reservedDesc('HMZZ98YY76')], ['o1@example.invalid', '20270120', '20270121', 'Evento sin tipo']]);
     await runner.syncFeed({ id: 'fa', propertyId: 'pa', url: 'fa', source: 'airbnb' }, sql`true`, 8_000, new Date('2026-12-03T19:00:00Z'));
     assert.deepEqual({ ...memory.prepare(`SELECT "icalKind" k, "confirmationCode" c FROM "Booking" WHERE "icalUid" = 'b1@airbnb.com'`).get() }, { k: 'reservation', c: 'HMZZ98YY76' });
     calendars.fa = ics([['r1@airbnb.com', '20270110', '20270113', 'Reserved', reservedDesc('HMAB12CD34')],
-      ['b1@airbnb.com', '20270113', '20270115', 'Airbnb (Not available)'], ['o1@example.invalid', '20270120', '20270121', 'Evento sin tipo']]);
+      ['b1@airbnb.com', '20270114', '20270117', 'Airbnb (Not available)'], ['o1@example.invalid', '20270120', '20270121', 'Evento sin tipo']]);
     await runner.syncFeed({ id: 'fa', propertyId: 'pa', url: 'fa', source: 'airbnb' }, sql`true`, 8_000, new Date('2026-12-03T20:00:00Z'));
 
     // Reservas del panel: sin bloqueos de Airbnb; con código.
@@ -71,7 +71,7 @@ const reservedDesc = code => `Reservation URL: https://www.airbnb.com/hosting/re
     const monthly = await report.loadMonthlyReport(ADMIN, '2027-01', null);
     const json = JSON.stringify(monthly);
     assert.ok(json.includes('2027-01-10'), 'La reserva sí está en el reporte');
-    assert.ok(!json.includes('2027-01-15'), 'Reporte sin el bloqueo (13→15)');
+    assert.ok(!json.includes('2027-01-14') && !json.includes('2027-01-17'), 'Reporte sin el bloqueo (14→17)');
 
     // Calendario: el bloqueo sigue ocupando las fechas y lleva su tipo; sin aviso de limpieza.
     const calendar = await occupationCalendar(ADMIN, 'es');
@@ -81,17 +81,64 @@ const reservedDesc = code => `Reservation URL: https://www.airbnb.com/hosting/re
     assert.equal(isCleaningNoticeBooking({ source: 'airbnb', icalKind: 'reservation' }), true);
     assert.equal(isCleaningNoticeBooking({ source: 'airbnb', icalKind: null }), true, 'Sin clasificar: como hoy');
 
+    // Limpieza/preparación deducida (patrón del feed real de arian): bloqueo de 1–2 noches pegado a una reserva.
+    const e = (uid, startDate, endDate, kind) => ({ uid, startDate, endDate, kind, confirmationCode: null });
+    const marked = lib.markCleaning([
+      e('r', '2027-02-05', '2027-03-04', 'reservation'),
+      e('before', '2027-02-04', '2027-02-05', 'block'),   // justo antes de la entrada
+      e('after', '2027-03-04', '2027-03-05', 'block'),    // justo después de la salida
+      e('two', '2027-03-05', '2027-03-07', 'block'),      // pegado a otro bloqueo, no a una reserva
+      e('long', '2027-02-01', '2027-02-04', 'block'),     // 3 noches: bloqueo normal aunque toque «before»
+      e('gap', '2027-01-20', '2027-01-21', 'block'),      // 1 noche sin reserva al lado
+      e('other', '2027-03-04', '2027-03-05', null),       // sin clasificar: no se toca
+    ]);
+    assert.deepEqual(Object.fromEntries(marked.map(x => [x.uid, x.kind])),
+      { r: 'reservation', before: 'cleaning', after: 'cleaning', two: 'block', long: 'block', gap: 'block', other: null });
+    assert.deepEqual(lib.markCleaning([e('r', '2027-02-05', '2027-02-08', 'reservation'), e('pre', '2027-02-03', '2027-02-05', 'block')])[1].kind, 'cleaning', '2 noches sí');
+
+    // Sync real: queda guardado como 'cleaning'; fuera de Reservas y limpieza; en calendario con su origen; en el reporte.
+    calendars.fb = ics([
+      ['rc@airbnb.com', '20270205', '20270210', 'Reserved', reservedDesc('HMCC11DD22')],
+      ['cb@airbnb.com', '20270204', '20270205', 'Airbnb (Not available)'],
+      ['ca@airbnb.com', '20270210', '20270211', 'Airbnb (Not available)'],
+    ]);
+    await runner.syncFeed({ id: 'fb', propertyId: 'pb', url: 'fb', source: 'airbnb' }, sql`true`, 8_000, new Date('2026-12-03T18:00:00Z'));
+    assert.deepEqual(memory.prepare(`SELECT "icalUid" u, "icalKind" k FROM "Booking" WHERE "icalFeedId" = 'fb' ORDER BY "startDate"`).all().map(r => [r.u, r.k]),
+      [['cb@airbnb.com', 'cleaning'], ['rc@airbnb.com', 'reservation'], ['ca@airbnb.com', 'cleaning']]);
+    const listedFeb = (await details.listManagedBookings(ADMIN)).filter(row => row.startDate.startsWith('2027-02'));
+    assert.deepEqual(listedFeb.map(row => row.startDate), ['2027-02-05'], 'Reservas: solo la estancia');
+    const cal2 = await occupationCalendar(ADMIN, 'es');
+    const cleaningRows = cal2.bookings.filter(b => b.icalKind === 'cleaning');
+    assert.equal(cleaningRows.length, 2, 'La limpieza sigue ocupando el calendario');
+    assert.ok(cleaningRows.every(b => !isCleaningNoticeBooking(b)), 'Sin aviso de limpieza por la propia limpieza');
+    const feb = await report.loadMonthlyReport(ADMIN, '2027-02', null);
+    const groupB = feb.groups.find(g => g.propertyId === 'pb');
+    assert.deepEqual(groupB.cleaning.map(c => [c.startDate, c.endDate, c.nightsThisMonth]), [['2027-02-04', '2027-02-05', 1], ['2027-02-10', '2027-02-11', 1]]);
+    assert.equal(groupB.cleaningNights, 2); assert.equal(groupB.totals.bookings, 1, 'La limpieza no suma reservas ni importes');
+    assert.equal(feb.cleaningNights >= 2, true);
+    const sheet = await report.reportSheet(feb, 'es');
+    const esReport = JSON.parse(fs.readFileSync('apps/web/messages/es.json', 'utf8')).monthlyReport;
+    const cleaningSheetRows = sheet.filter(row => row.cells.includes(esReport.cleaningRow));
+    assert.deepEqual(cleaningSheetRows.map(row => [row.cells[1], row.cells[2], row.cells[3]]), [['2027-02-04', '2027-02-05', '1'], ['2027-02-10', '2027-02-11', '1']], 'Excel/PDF: filas de limpieza');
+    const pdf = await report.reportPdf(feb, 'es');
+    assert.ok(pdf.byteLength > 0, 'El PDF se arma con las filas de limpieza');
+    // Con filtro por referidor no se listan limpiezas (el reporte es de sus reservas).
+    const filtered = await report.loadMonthlyReport(ADMIN, '2027-02', 'partner-x');
+    assert.ok(filtered.groups.every(g => !g.cleaning.length));
+
     // Textos es/en/fr y SQL con rollback.
     for (const lang of ['es', 'en', 'fr']) {
       const t = JSON.parse(fs.readFileSync(`apps/web/messages/${lang}.json`, 'utf8'));
       assert.ok(t.bookingDetail.confirmationCode, `${lang}.bookingDetail.confirmationCode`);
       assert.ok(t.occupationCalendar.externalBlock, `${lang}.occupationCalendar.externalBlock`);
+      for (const [ns, key] of [['occupationCalendar', 'cleaningOrigin'], ['panel', 'cleaningSource'], ['monthlyReport', 'cleaningRow'], ['monthlyReport', 'cleaningNights']]) assert.ok(t[ns][key], `${lang}.${ns}.${key}`);
       assert.ok(t.panel.externalBlockSource, `${lang}.panel.externalBlockSource`);
     }
     const migration = fs.readFileSync('scripts/sql/booking-ical-kind.sql', 'utf8');
     assert.match(migration, /ADD COLUMN IF NOT EXISTS "icalKind"/); assert.match(migration, /ADD COLUMN IF NOT EXISTS "confirmationCode"/);
     assert.match(migration, /Rollback/i);
+    assert.match(migration, /'reservation', 'block', 'cleaning'/);
 
-    console.log('OK iCal reserva vs bloqueo: tipo y código desde el .ics (parser real), sin enlace ni teléfono; bloqueos fuera de Reservas, detalle, reporte y limpieza; siguen en el calendario; textos es/en/fr; SQL con rollback.');
+    console.log('OK iCal reserva vs bloqueo: tipo y código desde el .ics (parser real), sin enlace ni teléfono; bloqueos fuera de Reservas, detalle, reporte y limpieza; siguen en el calendario; limpieza deducida (1–2 noches pegadas a una reserva) en calendario y reporte panel/Excel/PDF; textos es/en/fr; SQL con rollback.');
   } finally { memory.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

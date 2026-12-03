@@ -35,10 +35,10 @@ export default async function PanelInquiriesPage({ params }: { params: Promise<{
     <section className="space-y-4"><h2 className="text-2xl font-semibold">{t('bookings')}</h2>
       {!reservations.length && <p>{t('emptyBookings')}</p>}
       {reservations.map(reservation => <article key={reservation.id} className="rounded-2xl border bg-white dark:bg-gray-900 p-4 dark:border-gray-700">
-        {reservation.title} · {reservation.startDate} → {reservation.endDate} · {reservation.source === 'host-block' ? t('blockSource') : reservation.icalKind === 'block' ? t('externalBlockSource', { source: reservation.source }) : t('bookingSource', { source: reservation.source })}
+        {reservation.title} · {reservation.startDate} → {reservation.endDate} · {reservation.source === 'host-block' ? t('blockSource') : reservation.icalKind === 'cleaning' ? t('cleaningSource', { source: reservation.source }): reservation.icalKind === 'block' ? t('externalBlockSource', { source: reservation.source }) : t('bookingSource', { source: reservation.source })}
         {reservation.referredBy && <> · {r('referredBy', { name: reservation.referredBy })}</>}
         {/* T-4738: desglose de precio (solo reservas, no bloqueos) */}
-        {reservation.source !== 'host-block' && reservation.icalKind !== 'block' && <> · <Link href={`/panel/reservas/${reservation.id}`} className="text-green-700 underline dark:text-green-400">{detail('open')}</Link></>}
+        {reservation.source !== 'host-block' && (!reservation.icalKind || reservation.icalKind === 'reservation') && <> · <Link href={`/panel/reservas/${reservation.id}`} className="text-green-700 underline dark:text-green-400">{detail('open')}</Link></>}
       </article>)}
     </section></div>;
 }

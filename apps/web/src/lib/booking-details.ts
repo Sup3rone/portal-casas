@@ -8,10 +8,10 @@ import { PanelValidationError } from './panel-validation';
 import { validateBreakdown } from './booking-breakdown';
 
 /**
- * Estancias reales: ni bloqueos del panel (host-block) ni bloqueos importados por iCal (T-5677, icalKind = 'block').
+ * Estancias reales: ni bloqueos del panel (host-block) ni bloqueos/limpiezas importados por iCal (T-5677).
  * Las filas iCal sin clasificar (icalKind null) se siguen contando, como antes de T-5677.
  */
-export const stayOnly = () => and(ne(bookings.source, 'host-block'), or(isNull(bookings.icalKind), ne(bookings.icalKind, 'block')));
+export const stayOnly = () => and(ne(bookings.source, 'host-block'), or(isNull(bookings.icalKind), eq(bookings.icalKind, 'reservation')));
 
 const scope = (id: string, manager: PropertyManager) =>
   and(eq(bookings.id, id), stayOnly(), managedResource(bookings.propertyId, manager));

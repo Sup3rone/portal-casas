@@ -52,7 +52,8 @@ async function main() {
     const render=tree=>renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale,messages,timeZone:'America/Mexico_City'},tree));
     setSession({user:{id:'a'}});
     const html=render(await Page({params:Promise.resolve({locale})}));
-    assert.ok(!html.includes(messages.occupationCalendar.sync));
+    // T-5675: el colaborador también ve «Sincronizar» (la API ya limita el sync a sus casas; ver test-ical-idempotent).
+    assert.ok(html.includes(messages.occupationCalendar.sync), 'Colaborador ve el botón Sincronizar');
     assert.ok(!html.includes('>pb<')); assert.ok(html.includes(messages.occupationCalendar.directOrigin));
     await assert.rejects(()=>AdminPage({params:Promise.resolve({locale})}),e=>e.status===403);
     setSession({user:{id:'admin'}});

@@ -118,6 +118,7 @@ export default async function MonthlyReportPage({ params, searchParams }: {
     </section>)}
 
     {/* T-5742: Airbnb aparte de las reservas de la página, por mes de pago (importes del CSV de cobros). */}
+    {report.airbnbFailed && <p role="alert" data-airbnb-failed="" className={`${card} text-red-800 dark:text-red-300`}>{a('reportFailed')}</p>}
     {report.airbnb && report.airbnb.lines.length > 0 && <section data-airbnb-report="" className={`${card} space-y-2`}>
       <h2 className="text-xl font-semibold">{a('reportSection')}</h2>
       {report.airbnb.totals.estimatedCount > 0 && <p data-airbnb-estimated-note="" className="rounded border border-teal-300 bg-teal-50 p-2 text-sm text-teal-900 dark:border-teal-700 dark:bg-teal-900/40 dark:text-teal-100">

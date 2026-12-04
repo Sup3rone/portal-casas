@@ -126,7 +126,7 @@ export default async function AirbnbIncomePage({ params, searchParams }: {
             <td className={num}>{cell(item.gross)}</td>
             <td className={num}>{item.serviceFee == null ? '—' : cell(-item.serviceFee)}</td>
             <td className={num}>{item.net == null ? '—' : cell(item.hostTax)}</td>
-            <td className={num}>{item.net == null ? '—' : cell(item.vatWithholding + item.isrWithholding)}</td>
+            <td className={num}>{item.net == null ? '—' : cell(item.vatWithholding + item.isrWithholding + item.other)}</td>
             <td className={`${num} font-semibold`}>{cell(item.net)}</td>
           </tr>)}</tbody>
         </table></div>

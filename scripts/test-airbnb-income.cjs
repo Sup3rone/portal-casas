@@ -104,7 +104,30 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     assert.deepEqual([quotedOnly.reservations[0].estimateSource, quotedOnly.reservations[0].gross], ['pageRates', 450_000], 'sin renta capturada: tarifas de la página');
     const capturedWins = lib.buildIncome({ transactions: [], listingProperty: new Map(), today: '2026-12-29', rates: lib.DEFAULT_RATES,
       bookings: [{ id: 'c', propertyId: 'pa', startDate: '2027-02-01', endDate: '2027-02-03', confirmationCode: null, rentAmount: '1000.00', cleaningCost: null, quotedRent: 400_000, quotedCleaning: 50_000 }] });
-    assert.deepEqual([capturedWins.reservations[0].estimateSource, capturedWins.reservations[0].gross], ['booking', 100_000], 'lo capturado gana a la cotización');
+    assert.deepEqual([capturedWins.reservations[0].estimateSource, capturedWins.reservations[0].gross], ['booking', 150_000], 'la renta capturada gana a la cotizada; la limpieza que falta sale de la página');
+    const partial = lib.buildIncome({ transactions: [], listingProperty: new Map(), today: '2026-12-29', rates: lib.DEFAULT_RATES,
+      bookings: [{ id: 'p', propertyId: 'pa', startDate: '2027-02-01', endDate: '2027-02-03', confirmationCode: null, rentAmount: null, cleaningCost: '550.00', quotedRent: 400_000, quotedCleaning: 50_000 }] });
+    assert.equal(partial.reservations[0].gross, 455_000, 'limpieza capturada + renta cotizada (no solo la limpieza)');
+    // Revisión de dinero: mensualidades, anuncio sin casa con dos casas en las mismas fechas, ajustes «otros».
+    const tx = (over) => ({ kind: 'reservation', typeLabel: 'Reservación', confirmationCode: null, reservationStatus: null, bookedDate: null, startDate: '2026-11-01',
+      endDate: '2026-12-31', nights: 60, guestName: null, listingName: null, currency: 'MXN', amount: 0, serviceFee: null, cleaningFee: null, grossEarnings: null, airbnbTaxes: null, ...over });
+    const long = lib.buildIncome({ listingProperty: new Map(), today: '2026-12-29', rates: lib.DEFAULT_RATES, bookings: [], transactions: [
+      tx({ confirmationCode: 'HMLONG', payoutDate: '2026-11-02', amount: 81_440, grossEarnings: 100_000, serviceFee: 18_560 }),
+      tx({ confirmationCode: 'HMLONG', payoutDate: '2026-12-02', amount: 81_440, grossEarnings: 100_000, serviceFee: 18_560 })] });
+    for (const month of ['2026-11', '2026-12']) {
+      const section = lib.airbnbMonth(long, month);
+      assert.deepEqual([section.totals.count, section.totals.gross, section.totals.net], [1, 100_000, 81_440], `mensualidad de ${month} en su mes`);
+    }
+    const twoHouses = lib.buildIncome({ listingProperty: new Map(), today: '2026-12-01', rates: lib.DEFAULT_RATES, transactions: [
+      tx({ confirmationCode: 'HMA', listingName: 'L', startDate: '2026-12-11', endDate: '2026-12-13', payoutDate: '2026-12-13', amount: 100_000, grossEarnings: 100_000 })],
+      bookings: ['p1', 'p2'].map(id => ({ id, propertyId: id, startDate: '2026-12-11', endDate: '2026-12-13', confirmationCode: null, rentAmount: '3000.00', cleaningCost: null }))});
+    assert.equal(twoHouses.reservations.filter(item => item.status === 'estimated').length, 1, 'el renglón sin casa cubre una reserva, la otra se estima');
+    const adjusted = lib.airbnbMonth(lib.buildIncome({ listingProperty: new Map(), today: '2026-12-29', rates: lib.DEFAULT_RATES, bookings: [], transactions: [
+      tx({ confirmationCode: 'HMADJ', payoutDate: '2026-12-02', amount: 81_440, grossEarnings: 100_000, serviceFee: 18_560 }),
+      tx({ confirmationCode: 'HMADJ', payoutDate: '2026-12-02', kind: 'other', typeLabel: 'Ajuste', amount: -20_000 })] }), '2026-12');
+    const [adjLine] = adjusted.lines;
+    assert.equal(adjLine.gross - adjLine.serviceFee + adjLine.hostTax + adjLine.withholdings, adjLine.net, 'con ajustes el desglose cuadra con el neto');
+    assert.equal(adjLine.net, 61_440);
     assert.equal(income.reservations.length, 5);
     assert.equal(income.totals.net - income.totals.estimated, 17_087_797);
     assert.equal(income.totals.paid + income.totals.pending, 17_087_797);
@@ -254,6 +277,14 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     await report.deliverMonthlyReport({ id: 'a', name: 'a' }, '2026-12', 'manual', 'es');
     assert.match(mail.html, /Airbnb estimado \(sin CSV todavía\): 1 reserva, neto aprox\. \$6,520\.50/);
     globalThis.__testMailer = undefined;
+
+    // Si lo de Airbnb falla (p. ej. sin migración), el reporte de comisiones sale igual, con aviso.
+    memory.exec('ALTER TABLE "AirbnbTransaction" RENAME TO "AirbnbTransactionOff"');
+    const muted = console.error; console.error = () => {};
+    let degraded;
+    try { degraded = await report.loadMonthlyReport(manager, '2026-12', null, 'es'); }
+    finally { console.error = muted; memory.exec('ALTER TABLE "AirbnbTransactionOff" RENAME TO "AirbnbTransaction"'); }
+    assert.deepEqual([degraded.airbnb, degraded.airbnbFailed, degraded.totals.total], [null, true, '5500.00'], 'sin tablas de Airbnb el reporte sale igual');
 
     // ——— 6. Menú: «Ingresos Airbnb» solo para el dueño ———
     const nav = async () => text(await layout({ children: null, params: Promise.resolve({ locale: 'es' }) }));

@@ -139,7 +139,7 @@ export async function loadAirbnbIncome(owner: PropertyManager, today: string, ra
   const pricing = new Map(ownProperties.map(property => [property.id, property]));
   const quoted = (booking: (typeof known)[number]): KnownBooking => {
     const property = pricing.get(booking.propertyId);
-    if (!property || booking.rentAmount != null || booking.cleaningCost != null) return booking as KnownBooking;
+    if (!property || (booking.rentAmount != null && booking.cleaningCost != null)) return booking as KnownBooking;
     const rent = quoteStay(booking.startDate, booking.endDate, {
       base: { weekday: property.weekday, weekend: property.weekend }, seasons: seasons.filter(season => season.propertyId === booking.propertyId),
     })?.total ?? null;

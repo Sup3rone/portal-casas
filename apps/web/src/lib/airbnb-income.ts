@@ -197,7 +197,8 @@ export function buildIncome({ transactions, bookings, listingProperty, today, ra
   const byCode = new Map(bookings.filter(booking => booking.confirmationCode).map(booking => [booking.confirmationCode!, booking]));
   const groups = new Map<string, StoredTransaction[]>();
   for (const row of transactions) {
-    const key = row.confirmationCode ?? `sin-codigo|${row.payoutDate}|${row.typeLabel}|${row.amount}|${row.listingName ?? ''}`;
+    // Un grupo por código Y fecha de pago: una estancia larga se paga en mensualidades y cada pago cae en su mes.
+    const key = row.confirmationCode ? `${row.confirmationCode}|${row.payoutDate}` : `sin-codigo|${row.payoutDate}|${row.typeLabel}|${row.amount}|${row.listingName ?? ''}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   const used = new Set<string>();
@@ -224,16 +225,20 @@ export function buildIncome({ transactions, bookings, listingProperty, today, ra
   }
   // Estimados: reservas de Airbnb (iCal) que siguen por venir o en curso y todavía no están en ningún CSV. Una reserva
   // del CSV sin ligar (anuncio sin casa, iCal sin código) con las mismas fechas cuenta como la misma: no se estima dos veces.
+  // Una estancia del CSV SIN casa cubre como mucho una reserva (de cualquier casa); con casa, solo las de esa casa.
   const csvStays = reservations.filter(item => item.startDate && item.endDate);
+  const absorbed = new Set<IncomeReservation>();
   for (const booking of bookings) {
     if (used.has(booking.id) || booking.endDate < estimateFrom) continue;
-    if (csvStays.some(item => item.startDate === booking.startDate && item.endDate === booking.endDate
-      && (!item.propertyId || item.propertyId === booking.propertyId))) continue;
-    // La página es la referencia: lo capturado en la reserva y, si no hay nada, sus tarifas (base + temporadas + limpieza).
-    const captured = [decimalToCents(booking.rentAmount), decimalToCents(booking.cleaningCost)];
-    const source: EstimateSource | null = captured.some(value => value != null) ? 'booking'
-      : booking.quotedRent != null || booking.quotedCleaning != null ? 'pageRates' : null;
-    const [rent, cleaning] = source === 'pageRates' ? [booking.quotedRent ?? null, booking.quotedCleaning ?? null] : captured;
+    const sameStay = (item: IncomeReservation) => item.startDate === booking.startDate && item.endDate === booking.endDate;
+    if (csvStays.some(item => sameStay(item) && item.propertyId === booking.propertyId)) continue;
+    const unassigned = csvStays.find(item => sameStay(item) && !item.propertyId && !absorbed.has(item));
+    if (unassigned) { absorbed.add(unassigned); continue; }
+    // La página es la referencia: lo capturado en la reserva y, lo que falte, de sus tarifas (base + temporadas + limpieza).
+    const capturedRent = decimalToCents(booking.rentAmount), capturedCleaning = decimalToCents(booking.cleaningCost);
+    const rent = capturedRent ?? booking.quotedRent ?? null, cleaning = capturedCleaning ?? booking.quotedCleaning ?? null;
+    const source: EstimateSource | null = capturedRent != null || capturedCleaning != null ? 'booking'
+      : rent != null || cleaning != null ? 'pageRates' : null;
     const gross = source ? (rent ?? 0) + (cleaning ?? 0) : null;
     const estimate = gross == null ? null : estimateBreakdown(gross, rates);
     reservations.push({
@@ -264,6 +269,7 @@ export function buildIncome({ transactions, bookings, listingProperty, today, ra
 }
 
 // ——— Sección «Airbnb» del reporte mensual (T-5742): aparte de las reservas de la página, por mes de pago ———
+/** withholdings = retenciones de IVA e ISR + otros ajustes del CSV, para que bruto − comisión + impuestos + esto = neto. */
 export type AirbnbMonthLine = IncomeReservation & { withholdings: number };
 export type AirbnbMonth = {
   lines: AirbnbMonthLine[];
@@ -272,7 +278,7 @@ export type AirbnbMonth = {
 /** Reservas cuyo pago cae en el mes ('YYYY-MM'). El neto de los estimados va aparte (no es dinero confirmado). */
 export function airbnbMonth(income: AirbnbIncome, month: string): AirbnbMonth {
   const lines = income.reservations.filter(item => item.payoutDate.slice(0, 7) === month)
-    .map(item => ({ ...item, withholdings: item.vatWithholding + item.isrWithholding }));
+    .map(item => ({ ...item, withholdings: item.vatWithholding + item.isrWithholding + item.other }));
   // count = reservas con CSV (las que suman al total); los estimados se cuentan y suman aparte.
   const totals = { count: 0, gross: 0, serviceFee: 0, hostTax: 0, withholdings: 0, net: 0, estimated: 0, estimatedCount: 0 };
   for (const line of lines) {

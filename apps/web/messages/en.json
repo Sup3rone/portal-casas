@@ -1452,7 +1452,7 @@
       "gross": "Gross",
       "serviceFee": "Airbnb fee",
       "hostTax": "Host taxes",
-      "withholdings": "VAT and income tax withheld",
+      "withholdings": "Withholdings & adjustments",
       "net": "Net"
     },
     "amountsNote": "Amounts in MXN. Gross = rent + cleaning. Net = what Airbnb deposits.",
@@ -1471,6 +1471,7 @@
     "reportEstimated": "Estimated without a CSV ({count, plural, one {# booking} other {# bookings}}; not added to the total)",
     "reportEstimatedBanner": "{count, plural, one {# Airbnb booking is} other {# Airbnb bookings are}} not in a CSV yet: shown as “Estimated”, from the recorded rent or the site’s rates and Airbnb’s default rates. Uploading the Airbnb CSV replaces them with the real figures.",
     "estimateSource": {"booking": "recorded rent", "pageRates": "site rates"},
+    "reportFailed": "The Airbnb section could not be loaded; the rest of the report is complete.",
     "reportNote": "Separate from the website bookings: not added to their total and no referrer commission. Amounts in MXN.",
     "reportEmailLine": "Airbnb (separate): {count, plural, one {# booking} other {# bookings}} paid out this month, net {net}.",
     "reportEmailEstimated": "Airbnb estimated (no CSV yet): {count, plural, one {# booking} other {# bookings}}, net approx. {net}; not added."

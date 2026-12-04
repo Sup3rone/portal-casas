@@ -38,7 +38,7 @@ const title = (row: { titleEs: string | null; titleEn: string | null; titleFr: s
 // T-5742: las reservas de Airbnb (código de confirmación del iCal o calendario de Airbnb) van aparte, en la sección
 // «Airbnb» con los importes de su CSV; la tabla principal queda solo con las reservas de la página.
 const notAirbnb = () => and(isNull(bookings.confirmationCode), or(isNull(bookings.icalFeedId), ne(icalFeeds.source, 'airbnb')));
-export type MonthlyReportWithAirbnb = MonthlyReport & { airbnb: AirbnbMonthReport | null };
+export type MonthlyReportWithAirbnb = MonthlyReport & { airbnb: AirbnbMonthReport | null; airbnbFailed?: boolean };
 
 /** Reservas (no bloqueos) de las propiedades del colaborador que tocan el mes; filtro opcional por referidor.
  *  T-5742: + sección Airbnb por mes de pago (no aplica al filtrar por referidor). */
@@ -64,7 +64,10 @@ export async function loadMonthlyReport(manager: PropertyManager, month: string,
   const named = <T extends { slug: string; titleEs: string | null; titleEn: string | null; titleFr: string | null }>({ slug, titleEs, titleEn, titleFr, ...row }: T) =>
     ({ ...row, propertyTitle: title({ slug, titleEs, titleEn, titleFr }, locale) });
   const report = buildMonthlyReport(month, rows.map((row): ReportBooking => named(row) as ReportBooking), cleaning.map(row => named(row) as ReportCleaning));
-  return { ...report, airbnb: partnerId ? null : await loadAirbnbMonth(manager, month, inquiryToday(), locale) };
+  if (partnerId) return { ...report, airbnb: null };
+  // Lo de Airbnb es aparte: si falla (p. ej. falta la migración airbnb-income.sql), el reporte de comisiones sale igual, con aviso.
+  try { return { ...report, airbnb: await loadAirbnbMonth(manager, month, inquiryToday(), locale) }; }
+  catch (error) { console.error(`Sección Airbnb del reporte ${month} para ${manager.id} no se cargó:`, error); return { ...report, airbnb: null, airbnbFailed: true }; }
 }
 
 /** Colaboradores referidores presentes en las reservas del dueño (para el filtro). */

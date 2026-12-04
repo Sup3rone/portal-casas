@@ -238,10 +238,19 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     const decemberPage = await reportPage({ params: Promise.resolve({ locale: 'es' }), searchParams: Promise.resolve({ month: '2026-12' }) });
     const banner = text(findAll(decemberPage, node => node.props?.['data-airbnb-estimated-note'] != null)[0]);
     assert.match(banner, /1 reserva de Airbnb todavía no está en un CSV/);
-    assert.match(text(decemberPage), /Estimado · tarifas de la página/);
+    assert.match(text(decemberPage), /Airbnb · Estimado — pendiente CSV · tarifas de la página/);
+    assert.match(text(decemberPage), /Airbnb · CSV · Confirmado/, 'la reserva que ya vino en el CSV dice CSV');
     const decemberSheet = (await report.reportSheet(december, 'es')).map(row => row.cells.map(c => c && typeof c === 'object' ? c.number : c ?? '').join('|'));
-    assert.ok(decemberSheet.some(row => row.includes('Estimado (tarifas de la página)') && row.includes('|7500.00|') && row.includes('|6520.50|')), 'Excel/PDF: renglón estimado');
+    assert.ok(decemberSheet.some(row => row.includes('Estimado — pendiente CSV (tarifas de la página)') && row.includes('|7500.00|') && row.includes('|6520.50|')), 'Excel/PDF: renglón estimado');
     assert.ok(decemberSheet.some(row => row.startsWith('Total Airbnb (1 reserva)')), 'el total cuenta solo reservas con CSV');
+    // Al subir el CSV de esa estancia, el «Estimado» se quita y queda la cifra real del CSV.
+    const importId = memory.prepare('SELECT id FROM "AirbnbImport" LIMIT 1').get().id;
+    memory.prepare('INSERT INTO "AirbnbTransaction" ("id", "ownerId", "importId", "rowKey", "payoutDate", "kind", "typeLabel", "startDate", "endDate", "listingName", "currency", "amount", "grossEarnings", "serviceFee", "updatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('tx-confirma', 'a', importId, 'sin-codigo|confirma', '2026-12-07', 'reservation', 'Reservación', '2026-12-05', '2026-12-07', 'Luminoso y Amplio Depa Frente al Mar: Aria Ocean', 'MXN', '6000.00', '7000.00', '1000.00', new Date().toISOString());
+    const confirmed = await report.loadMonthlyReport(manager, '2026-12', null, 'es');
+    assert.deepEqual([confirmed.airbnb.totals.estimatedCount, confirmed.airbnb.totals.count, confirmed.airbnb.totals.net], [0, 2, 2_590_812 + 600_000],
+      'con CSV ya no hay estimado: la estancia suma con su cifra real');
+    memory.prepare('DELETE FROM "AirbnbTransaction" WHERE id = ?').run('tx-confirma');
     assert.deepEqual(december.groups.flatMap(group => group.lines.map(line => line.id)), ['bk-direct'], 'la tabla de la página ya no lleva reservas de Airbnb');
     assert.equal(december.totals.total, '5500.00', 'el total de la página no suma Airbnb');
     assert.deepEqual(december.airbnb.lines.map(line => [line.confirmationCode, line.status]).sort(),

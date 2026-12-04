@@ -1470,6 +1470,7 @@
     "reportTotal": "Total Airbnb ({count, plural, one {# reserva} other {# reservas}})",
     "reportEstimated": "Estimado sin CSV ({count, plural, one {# reserva} other {# reservas}}; no se suma al total)",
     "reportEstimatedBanner": "{count, plural, one {# reserva de Airbnb todavía no está} other {# reservas de Airbnb todavía no están}} en un CSV: salen como «Estimado», con la renta capturada o las tarifas de la página y las tasas de Airbnb por omisión. Al subir el CSV de Airbnb se cambian por las cifras reales.",
+    "reportLabel": {"estimated": "Estimado — pendiente CSV", "csv": "CSV · {status}"},
     "estimateSource": {"booking": "renta capturada", "pageRates": "tarifas de la página"},
     "reportFailed": "No se pudo cargar la sección de Airbnb; el resto del reporte está completo.",
     "reportNote": "Aparte de las reservas de la página: no se suman a su total ni llevan comisión de referidor. Importes en MXN.",

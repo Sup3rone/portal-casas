@@ -115,7 +115,9 @@ async function airbnbSheetRows(airbnb: AirbnbMonthReport, locale: string): Promi
       a('columns.withholdings'), a('columns.net'), ''] }];
   for (const line of airbnb.lines) {
     const noAmount = line.net == null;
-    const status = a(`status.${line.status}`) + (line.estimateSource ? ` (${a(`estimateSource.${line.estimateSource}`)})` : '');
+    // Sin CSV: «Estimado — pendiente CSV»; con CSV: «CSV · Pagado según fecha», etc.
+    const status = (line.status === 'estimated' ? a('reportLabel.estimated') : a('reportLabel.csv', { status: a(`status.${line.status}`) }))
+      + (line.estimateSource ? ` (${a(`estimateSource.${line.estimateSource}`)})` : '');
     rows.push({ cells: [line.propertyTitle ?? a('unassigned'), line.startDate ?? '', line.endDate ?? '', line.payoutDate, status,
       line.guestName ?? '', line.confirmationCode ?? '', cents(line.gross), cents(line.serviceFee == null ? null : -line.serviceFee),
       noAmount ? null : cents(line.hostTax), noAmount ? null : cents(line.withholdings), cents(line.net), null] });

@@ -133,7 +133,7 @@ export default async function MonthlyReportPage({ params, searchParams }: {
             <td className="p-2"><span className="block whitespace-nowrap">{line.startDate ? day(line.startDate) : '—'} – {line.endDate ? day(line.endDate) : '—'}</span>
               <span className="block break-words text-xs text-gray-600 dark:text-gray-300">{line.propertyTitle ?? a('unassigned')}{line.confirmationCode ? ` · ${line.confirmationCode}` : ''}</span></td>
             <td className="p-2 break-words">{line.guestName ?? '—'}</td>
-            <td className="p-2 whitespace-nowrap">{day(line.payoutDate)}<span className="mt-1 block w-fit rounded bg-rose-100 px-1 text-xs text-rose-900 dark:bg-rose-900/50 dark:text-rose-100">Airbnb · {a(`status.${line.status}`)}{line.estimateSource ? ` · ${a(`estimateSource.${line.estimateSource}`)}` : ''}</span></td>
+            <td className="p-2 whitespace-nowrap">{day(line.payoutDate)}<span className="mt-1 block w-fit rounded bg-rose-100 px-1 text-xs text-rose-900 dark:bg-rose-900/50 dark:text-rose-100">Airbnb · {line.status === 'estimated' ? a('reportLabel.estimated') : a('reportLabel.csv', { status: a(`status.${line.status}`) })}{line.estimateSource ? ` · ${a(`estimateSource.${line.estimateSource}`)}` : ''}</span></td>
             <td className={num}>{cents(line.gross)}</td>
             <td className={num}>{line.serviceFee == null ? '—' : cents(-line.serviceFee)}</td>
             <td className={num}>{line.net == null ? '—' : cents(line.hostTax)}</td>

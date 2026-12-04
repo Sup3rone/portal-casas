@@ -198,3 +198,20 @@ Airbnb no marca «limpieza»: el tiempo de preparación llega como `Airbnb (Not 
   - **Ahora:** rellenos mate claros derivados de la paleta café/papel, con texto oscuro (≥ 8.5:1 en claro y ≥ 8.4:1 en oscuro). El marco usa el tono oscuro de cada tipo (`--stay-frame`). Los bloqueos de la plataforma van rayados, para no distinguirse solo por el color (WCAG 1.4.1). La leyenda lleva un borde de ≥ 5:1 (WCAG 1.4.11).
   - Se revisó con capturas en claro y en oscuro.
   - **Paleta final «Mar»** (elegida por el usuario entre tres opciones, sin rojos ni rosas): Airbnb azul petróleo `#c6d8de`, reserva directa café `#e3d3c4`, limpieza salvia `#d3dfc9`, Google lila gris `#d6d2e2` y bloqueo de la plataforma gris neutro rayado. Contraste del número ≥ 8.9:1 en claro y ≥ 8.4:1 en oscuro.
+
+## T-5704: calendario multi-casa y aviso de sincronización (Airbnb F3)
+
+Rediseño del calendario del panel según el lienzo «Alia for Rent — Rediseño panel de anfitrión» (pantalla Calendario).
+
+- **Una línea de tiempo** para todas las casas (`CalendarBoard.tsx`): una fila por casa y una columna por noche. El nombre de la casa queda fijo al desplazarse de lado. Bajo el nombre van las noches ocupadas del mes.
+  - Cada día sigue siendo un botón: el detalle al tocar, el aviso a limpieza, el enlace a la reserva, bloquear con dos clics y desbloquear funcionan igual que antes.
+  - Las barras con nombre (`monthSegment`) son solo dibujo (`aria-hidden`), para no leerse dos veces.
+  - Se conservan el marco por estancia y la paleta «Mar».
+- **Aviso de sincronización (F3):** `occupationCalendar` devuelve `feedAlerts`: los calendarios externos con `lastError`, solo de las casas que gestiona la persona y **sin URL**. El panel muestra un aviso arena (no rojo) con la fuente, la casa, la última sincronización correcta y **Reintentar**, que llama al mismo `POST /api/ical/sync`. `EMPTY_FEED` tiene su propio texto: el calendario llegó vacío y se conservaron las fechas.
+- **Leyenda corta:** Airbnb, reserva directa, bloqueo de la plataforma y bloqueo de la propietaria a la vista; limpieza, Google y externo detrás de «Ver otros 3 tipos».
+- El botón Sincronizar deja el rosa y pasa a botón neutro.
+- Sin SQL: `IcalFeed.lastError` y `lastSyncedAt` ya existían (T-4739).
+- **Revisión en celular** (Samsung A25, vertical a 384 px y horizontal a 804 px, con el componente real y datos ficticios):
+  - El usuario vio el calendario muy pequeño. Además, en horizontal los días medían 30 px, porque la regla móvil solo se activaba por debajo de 768 px.
+  - **Ahora:** filas de 56 px; días de 40 px en escritorio y **44 px en cualquier pantalla táctil** (`pointer: coarse`), sin importar el ancho; textos más grandes. En pantallas angostas la columna del nombre mide 104 px y la ocupación se lee corta («25/31 noches»).
+  - Revisión automática en el teléfono: 0 de 129 botones por debajo de 44 × 44 px, sin desborde horizontal, sin texto menor de 12 px y sin errores de consola. Se comprobaron a mano el detalle al tocar un día y el desplazamiento lateral con los nombres fijos.

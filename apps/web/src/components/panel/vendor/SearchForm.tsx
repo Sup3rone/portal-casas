@@ -51,6 +51,6 @@ export default function SearchForm({ initial, destinations, today }: { initial: 
         </select>
       </div>
     </>}
-    <button type="submit" className="col-span-2 min-h-12 rounded-lg bg-green-700 px-6 text-base font-semibold text-white hover:bg-green-600 md:col-span-1">{t('search')}</button>
+    <button type="submit" className="panel-primary col-span-2 min-h-12 rounded-lg bg-green-700 px-6 text-base font-semibold text-white hover:bg-green-600 md:col-span-1">{t('search')}</button>
   </form>;
 }

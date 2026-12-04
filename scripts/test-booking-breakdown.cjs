@@ -143,7 +143,8 @@ const findAll = (node, predicate, out = []) => {
     setSession({ user: { id: 'admin' } });
     let list = await listPage({ params: Promise.resolve({ locale: 'es' }) });
     assert.ok(rowIds(list).includes('bk-ref') && rowIds(list).includes('bk-b') && !rowIds(list).includes('bk-block'), 'ADMIN: todas menos bloqueos');
-    assert.ok(text(list).includes(lib.formatMoney('154.32', 'es')), 'Comisión en la lista');
+    assert.ok(text(list).includes(lib.formatMoney('154.32', 'es').replace(/\s*MXN$/, '')), 'Comisión en la lista'); // T-5712: MXN una vez, en la nota
+    assert.ok(text(list).includes('Montos en MXN'), 'Nota de moneda');
     assert.ok(findAll(list, node => node.props?.href === '/panel/reservas/bk-ref').length, 'Enlace al desglose');
     setSession({ user: { id: 'a' } });
     list = await listPage({ params: Promise.resolve({ locale: 'es' }) });

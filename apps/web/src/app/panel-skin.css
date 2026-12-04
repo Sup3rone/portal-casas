@@ -128,7 +128,9 @@ body:has(.panel-skin[data-panel-palette="paper"]) > footer :is(p, ul, .text-gray
 @media (pointer: coarse) { .panel-skin a.panel-nav-link { min-height: var(--panel-touch); } }
 .panel-skin a.panel-nav-link:hover { background-color: var(--panel-accent); }
 .panel-skin a.panel-nav-link[aria-current="page"] { background-color: var(--panel-selected); color: var(--panel-on-selected); font-weight: var(--panel-weight); }
-.panel-skin a.panel-primary { background-color: var(--panel-selected); color: var(--panel-on-selected); }
+.panel-skin a.panel-primary, .panel-skin button.panel-primary { background-color: var(--panel-selected); color: var(--panel-on-selected); }
+/* T-5712: botón principal (p. ej. Buscar en Vender). */
+.panel-skin button.panel-primary:hover:not(:disabled) { background-color: var(--panel-selected); color: var(--panel-on-selected); opacity: 0.9; }
 .panel-skin a.panel-primary:hover { background-color: var(--panel-selected); color: var(--panel-on-selected); opacity: 0.9; }
 /* T-5707: botón principal (Nuevo referidor) y Cerrar del panel lateral. */
 .panel-skin button.panel-drawer-open { background-color: var(--panel-selected); color: var(--panel-on-selected); }

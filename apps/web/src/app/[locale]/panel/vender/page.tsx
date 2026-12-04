@@ -29,7 +29,7 @@ export default async function VendorPage({ params, searchParams }: { params: Pro
     </div>
     <SearchForm key={query + filters.state + filters.destinationCity} today={inquiryToday()} destinations={destinations}
       initial={{ start: filters.start, end: filters.end, guests: filters.guests, state: filters.state, destinationCity: filters.destinationCity }} />
-    {notice ? <p role="status" className="rounded-xl bg-gray-100 p-4 text-center dark:bg-gray-800">{notice}</p> : <>
+    {notice ? <p role="status" className="rounded-2xl border bg-white p-5 text-center text-gray-600 shadow-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">{notice}</p> : <>
       <p role="status" className="font-semibold">{t('count', { count: cards.length })}</p>
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map(card => <VendorCard key={card.id} card={card} href={`/panel/vender/${card.id}?${query}`} labels={{

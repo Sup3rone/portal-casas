@@ -211,3 +211,7 @@ Rediseño del calendario del panel según el lienzo «Alia for Rent — Rediseñ
 - **Leyenda corta:** Airbnb, reserva directa, bloqueo de la plataforma y bloqueo de la propietaria a la vista; limpieza, Google y externo detrás de «Ver otros 3 tipos».
 - El botón Sincronizar deja el rosa y pasa a botón neutro.
 - Sin SQL: `IcalFeed.lastError` y `lastSyncedAt` ya existían (T-4739).
+- **Revisión en celular** (Samsung A25, vertical a 384 px y horizontal a 804 px, con el componente real y datos ficticios):
+  - El usuario vio el calendario muy pequeño. Además, en horizontal los días medían 30 px, porque la regla móvil solo se activaba por debajo de 768 px.
+  - **Ahora:** filas de 56 px; días de 40 px en escritorio y **44 px en cualquier pantalla táctil** (`pointer: coarse`), sin importar el ancho; textos más grandes. En pantallas angostas la columna del nombre mide 104 px y la ocupación se lee corta («25/31 noches»).
+  - Revisión automática en el teléfono: 0 de 129 botones por debajo de 44 × 44 px, sin desborde horizontal, sin texto menor de 12 px y sin errores de consola. Se comprobaron a mano el detalle al tocar un día y el desplazamiento lateral con los nombres fijos.

@@ -76,7 +76,9 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   const propertyName=(id:string)=>{const p=propiedades.find(x=>x.id===id);return p?(p.title??p.slug):id;};
   const occupiedNights=(id:string)=>days.filter(d=>bookingDelDia(visibleBookings,id,iso(d))).length;
   const grid={gridTemplateColumns:`var(--name-col) repeat(${days.length}, minmax(var(--day-col), 1fr))`};
-  const gridVars='grid [--name-col:minmax(150px,190px)] [--day-col:30px] max-[768px]:[--name-col:120px]'+(panelTouchTargets?' max-[768px]:[--day-col:44px]':'');
+  // T-5704 (revisión en celular): días de 40 px en escritorio y 44 px en pantallas táctiles (vertical u horizontal);
+  // en pantallas angostas la columna del nombre se encoge para que quepan más días.
+  const gridVars='grid [--name-col:minmax(170px,210px)] [--day-col:40px] max-[640px]:[--name-col:104px]'+(panelTouchTargets?' [@media(pointer:coarse)]:[--day-col:44px]':'');
   const detailProperty=detail?propiedades.find(p=>p.id===detail.id):undefined;
   const selectionProperty=selection?propiedades.find(p=>p.id===selection.id):undefined;
   function choose(id:string, day:string) {
@@ -128,7 +130,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
         {canSync&&i===0&&<button type="button" onClick={sync} disabled={busy} className="min-h-11 rounded-full border border-current px-4 font-bold disabled:opacity-50">{t(busy?'syncing':'retry')}</button>}
       </div>)}
     </div>}
-    <div className="mb-4 flex flex-wrap items-center gap-4 text-xs">{[...LEGEND_MAIN,...(legendOpen?LEGEND_MORE:[])].map(source=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-3.5 w-5 rounded border-2 border-[color:var(--stay-frame)] '+SOURCE_STYLE[source]}/>{legendLabel(source)}</span>)}
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">{[...LEGEND_MAIN,...(legendOpen?LEGEND_MORE:[])].map(source=><span key={source} className="flex items-center gap-1"><span className={'inline-block h-4 w-6 rounded border-2 border-[color:var(--stay-frame)] '+SOURCE_STYLE[source]}/>{legendLabel(source)}</span>)}
       <button type="button" aria-expanded={legendOpen} onClick={()=>setLegendOpen(open=>!open)} className="min-h-11 rounded-full px-3 underline">{legendOpen?t('legendLess'):t('legendMore',{count:LEGEND_MORE.length})}</button>
     </div>
     <p className="mb-4 text-sm">{t('hint')}</p>
@@ -137,14 +139,14 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
         (detalle, bloqueo y teclado); las barras con nombre van encima solo como dibujo (aria-hidden). */}
     {propiedades.length>0&&<div className="overflow-x-auto rounded-2xl border bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
       <div className="min-w-max">
-        <div className={gridVars+' border-b text-center text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300'} style={grid}>
+        <div className={gridVars+' border-b text-center text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300'} style={grid}>
           <div className="sticky left-0 z-20 bg-white px-3 py-2 text-left font-bold dark:bg-gray-900">{t('property')}</div>
-          {days.map(d=><div key={iso(d)} className={'py-1 leading-tight '+(d.getDay()===0||d.getDay()===6?'bg-gray-100 dark:bg-gray-800':'')}><div>{weekday(d)}</div><div className="text-sm font-bold text-gray-900 dark:text-gray-100">{d.getDate()}</div></div>)}
+          {days.map(d=><div key={iso(d)} className={'py-2 leading-tight '+(d.getDay()===0||d.getDay()===6?'bg-gray-100 dark:bg-gray-800':'')}><div>{weekday(d)}</div><div className="text-base font-bold text-gray-900 dark:text-gray-100">{d.getDate()}</div></div>)}
         </div>
-        {propiedades.map(p=><div key={p.id} className={gridVars+' relative items-center border-b py-1 last:border-b-0 dark:border-gray-700'} style={grid}>
+        {propiedades.map(p=><div key={p.id} className={gridVars+' relative items-center border-b py-1.5 last:border-b-0 dark:border-gray-700'} style={grid}>
           <div className="sticky left-0 z-20 row-start-1 min-w-0 self-stretch bg-white px-3 py-1 dark:bg-gray-900" style={{gridColumn:1}}>
-            <h3 className="truncate text-sm font-bold" title={p.title??p.slug}>{p.title??p.slug}</h3>
-            <p className="text-xs text-gray-600 dark:text-gray-300">{t('occupiedNights',{count:occupiedNights(p.id),total:days.length})}</p>
+            <h3 className="line-clamp-2 text-base font-bold leading-tight" title={p.title??p.slug}>{p.title??p.slug}</h3>
+            <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-300 sm:text-sm"><span className="sm:hidden" aria-hidden="true">{t('occupiedShort',{count:occupiedNights(p.id),total:days.length})}</span><span className="max-sm:sr-only">{t('occupiedNights',{count:occupiedNights(p.id),total:days.length})}</span></p>
           </div>
           {days.map((d,i)=>{
             const day=iso(d), booking=bookingDelDia(visibleBookings,p.id,day);
@@ -159,10 +161,10 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
               onKeyDown={event=>{if(event.key==='Escape')setDetail(null);}}
               onClick={()=>{if(booking)setDetail({id:p.id,day});else if(!busy)choose(p.id,day);}}
               style={{gridColumn:i+2,gridRow:1,...(frame?{boxShadow:frame.boxShadow}:{})}} data-stay-start={frame?.first||undefined} data-stay-end={frame?.last||undefined}
-              className={'h-11 min-w-0 '+(frame?frame.rounded+' ':'rounded-md ')+(booking?(SOURCE_STYLE[source||'']||'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100'):selected?'bg-green-700 ring-2 ring-green-500':(d.getDay()===0||d.getDay()===6?'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800':'bg-gray-50 hover:bg-gray-200 dark:bg-gray-950'))}/>;
+              className={'h-14 min-w-0 '+(frame?frame.rounded+' ':'rounded-md ')+(booking?(SOURCE_STYLE[source||'']||'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100'):selected?'bg-green-700 ring-2 ring-green-500':(d.getDay()===0||d.getDay()===6?'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800':'bg-gray-50 hover:bg-gray-200 dark:bg-gray-950'))}/>;
           })}
           {visibleBookings.filter(b=>b.propertyId===p.id).map((b,i)=>{const seg=monthSegment(b,monthStart,monthEnd);if(!seg||seg.span<2)return null;
-            return <div key={'bar-'+(b.id||i)} aria-hidden="true" className={'pointer-events-none z-10 truncate px-2 text-xs font-bold '+SOURCE_STYLE[origin(b)].split(' ').filter(c=>c.includes('text-')).join(' ')} style={{gridColumn:`${seg.column} / span ${seg.span}`,gridRow:1}}>{barLabel(b)}</div>;})}
+            return <div key={'bar-'+(b.id||i)} aria-hidden="true" className={'pointer-events-none z-10 truncate px-2 text-sm font-bold '+SOURCE_STYLE[origin(b)].split(' ').filter(c=>c.includes('text-')).join(' ')} style={{gridColumn:`${seg.column} / span ${seg.span}`,gridRow:1}}>{barLabel(b)}</div>;})}
         </div>)}
       </div>
     </div>}

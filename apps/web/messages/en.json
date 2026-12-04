@@ -529,6 +529,7 @@
     "bookingDetail": "View booking and breakdown",
     "property": "Property",
     "occupiedNights": "{count} of {total} nights booked",
+    "occupiedShort": "{count}/{total} nights",
     "legendMore": "Show {count} more types",
     "legendLess": "Show fewer types",
     "barCleaning": "Cleaning",

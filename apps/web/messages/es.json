@@ -529,6 +529,7 @@
     "bookingDetail": "Ver reserva y desglose",
     "property": "Propiedad",
     "occupiedNights": "{count} de {total} noches ocupadas",
+    "occupiedShort": "{count}/{total} noches",
     "legendMore": "Ver otros {count} tipos",
     "legendLess": "Ver menos tipos",
     "barCleaning": "Limpieza",

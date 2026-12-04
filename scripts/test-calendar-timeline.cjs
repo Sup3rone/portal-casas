@@ -71,7 +71,7 @@ const find = (node, predicate, out = []) => { if (!node || typeof node !== 'obje
       // Leyenda: 4 tipos y «Ver otros 3 tipos».
       const legendButton = find(tree, n => n.type === 'button' && 'aria-expanded' in n.props)[0];
       assert.equal(legendButton.props['aria-expanded'], false);
-      const swatches = node => find(node, n => n.type === 'span' && String(n.props.className || '').includes('h-3.5 w-5'));
+      const swatches = node => find(node, n => n.type === 'span' && String(n.props.className || '').includes('h-4 w-6'));
       assert.equal(swatches(tree).length, 4, locale + ': 4 tipos a la vista'); assert.ok(html.includes(t.legendMore.replace('{count}', '3')));
       legendButton.props.onClick();
       tree = render({ feedAlerts: [] }); html = renderToStaticMarkup(tree);

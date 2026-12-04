@@ -23,7 +23,7 @@ for (const path of ['/es', '/es/panel', '/es/administrar', '/de/admin/mensajes',
 const layout = fs.readFileSync('apps/web/src/app/[locale]/panel/layout.tsx', 'utf8');
 const collaboratorBlock = layout.slice(layout.indexOf("manager.role === 'COLLABORATOR' && <>"), layout.indexOf('</>}'));
 assert.deepEqual([...collaboratorBlock.matchAll(/href="(\/admin\/[^"]+)"/g)].map(m => m[1]), [], 'Sin enlaces /admin en el menú del colaborador');
-for (const href of ['/panel/tarifas', '/panel/mensajes']) assert.ok(collaboratorBlock.includes(`href="${href}"`), href);
+for (const href of ['/panel/tarifas', '/panel/bandeja']) assert.ok(collaboratorBlock.includes(`href="${href}"`), href);
 for (const href of ['/admin/mensajes', '/admin/tarifas']) assert.equal(adminRouteAllowed(`/es${href}`, 'COLLABORATOR'), true, href);
 
 // Las páginas abiertas al colaborador validan y filtran en servidor; calendario sigue con requireAdmin.

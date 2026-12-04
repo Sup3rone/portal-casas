@@ -2,7 +2,7 @@ import 'server-only';
 // T-5211 (app del vendedor, Task 7): aviso por correo cuando entra una consulta (formulario público o «Apartar» del
 // vendedor) a los ADMIN y al dueño de la casa, un correo por persona (nadie ve el correo de los demás) y sin repetir.
 // Lleva casa, fechas, cliente, contacto y mensaje (todo escapado) y el enlace a las consultas del panel
-// (/admin/mensajes, que filtra por rol en el servidor). NUNCA lleva comisión ni atribución. Nunca rompe la consulta:
+// (/panel/bandeja desde T-5706, que filtra por rol en el servidor). NUNCA lleva comisión ni atribución. Nunca rompe la consulta:
 // cada envío se intenta por separado y un fallo solo se registra.
 import { db, messages, properties, users } from '@portal/db';
 import { eq } from 'drizzle-orm';
@@ -45,7 +45,7 @@ export async function sendInquiryNotice(messageId: string, origin: 'public' | 'v
       ${row.phone ? line('Teléfono', escapeHtml(row.phone)) : ''}
       ${row.body ? `<p style="margin: 12px 0 0; white-space: pre-line;">${escapeHtml(row.body)}</p>` : ''}
     </div>
-    ${emailButton(localizedUrl('es', '/admin/mensajes'), 'Ver la consulta en el panel')}
+    ${emailButton(localizedUrl('es', '/panel/bandeja'), 'Ver la consulta en el panel')}
   </div>`;
 
   const sent: string[] = [];

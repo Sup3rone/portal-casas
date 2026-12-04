@@ -1,9 +1,6 @@
-// T-5704: Mensajes dentro del panel (menú lateral y barra móvil); misma consulta y permisos que /admin/mensajes.
-import MensajesList from '@/components/MensajesList';
-import { managerMessages } from '@/lib/manager-messages';
+import { redirect } from 'next/navigation';
 
-export const dynamic = 'force-dynamic';
-
-export default async function PanelMensajesPage() {
-  return <MensajesList rows={await managerMessages()} embedded />;
+// T-5706: «Mensajes» se unió a la Bandeja; la ruta vieja lleva ahí.
+export default async function PanelMessagesPage({ params }: { params: Promise<{ locale: string }> }) {
+  redirect(`/${(await params).locale}/panel/bandeja`);
 }

@@ -76,14 +76,14 @@ async function main() {
     assert.ok(own.includes(`href="/${locale}/panel/vender"`));
     const bar = own.slice(own.indexOf('data-mobile-nav'));
     assert.ok(own.includes('data-mobile-nav') && /data-mobile-nav[^>]*md:hidden/.test(own));
-    for (const href of ['/panel/vender', '/panel/calendario', '/panel/consultas']) assert.ok(bar.includes(`href="/${locale}${href}"`), href);
+    for (const href of ['/panel/vender', '/panel/calendario', '/panel/bandeja']) assert.ok(bar.includes(`href="/${locale}${href}"`), href);
     assert.ok(bar.includes(t('more')));
     assert.ok(/<nav[^>]*hidden md:flex/.test(own), 'el menú de escritorio se oculta en móvil');
     setSession({ user: { id: 'admin' } });
     const admin = render(await layout({ params, children: null }));
     const adminBar = admin.slice(admin.indexOf('data-mobile-nav'));
     for (const href of ['/panel/vender', '/admin/calendario', '/panel/reservas']) assert.ok(adminBar.includes(`href="/${locale}${href}"`), href);
-    assert.ok(!admin.includes(`/${locale}/panel/consultas`), 'el ADMIN no tiene «Consultas» hoy');
+    assert.ok(!admin.includes(`/${locale}/panel/bandeja`), 'el ADMIN no tiene «Bandeja» hoy');
     // ADMIN ve también la casa de 'b'.
     assert.ok((await show({ start, end })).includes(title('pb')));
     console.log(locale + ': búsqueda del vendedor, tarjetas, avisos y barra móvil OK');

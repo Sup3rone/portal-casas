@@ -38,6 +38,14 @@
     "dark": "Activar modo oscuro"
   },
   "panel": {
+    "inboxTitle": "Bandeja",
+    "inboxSummary": "Consultas y mensajes en un solo lugar · {total} en total, {unread} sin leer",
+    "inboxPending": "Por confirmar",
+    "inboxRegistered": "Registrado",
+    "inboxDirect": "Directo",
+    "inboxOpen": "Ver y confirmar fechas",
+    "inboxUnreadDot": "Sin leer",
+    "inboxPast": "Pasada",
     "cleaningSource": "Limpieza / preparación ({source})",
     "externalBlockSource": "Bloqueo de {source}",
     "heroVideoUploadFailed": "No se pudo subir el video. Vuelve a intentar; la configuración anterior se conserva.",

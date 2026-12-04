@@ -257,7 +257,9 @@ const findAll = (node, predicate, out = []) => {
       assert.ok(!/select\(\)\s*\.from\(bookings\)/.test(source), `${file}: sin select() de Booking`);
     }
     // Enlaces a la vista desde consultas y calendario, sin bloqueos.
-    assert.match(fs.readFileSync('apps/web/src/app/[locale]/panel/consultas/page.tsx', 'utf8'), /reservation\.source !== 'host-block' && .*\/panel\/reservas\//);
+    // T-5706: la lista de reservas salió de Consultas (ahora Bandeja) y vive en /panel/reservas, con su enlace al desglose.
+    assert.ok(!fs.readFileSync('apps/web/src/app/[locale]/panel/bandeja/page.tsx', 'utf8').includes('bookings'));
+    assert.match(fs.readFileSync('apps/web/src/app/[locale]/panel/reservas/page.tsx', 'utf8'), /\/panel\/reservas\/\$\{row\.id\}/);
     assert.match(fs.readFileSync('apps/web/src/components/CalendarBoard.tsx', 'utf8'), /isCleaningNoticeBooking\(b\)&&b\.id\)\.map\(b=>\s*<a key=\{'detail-'/);
     const es = Object.keys(JSON.parse(fs.readFileSync('apps/web/messages/es.json', 'utf8')).bookingDetail).sort();
     for (const lang of ['en', 'fr']) assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(`apps/web/messages/${lang}.json`, 'utf8')).bookingDetail).sort(), es, lang);

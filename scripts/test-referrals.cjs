@@ -183,7 +183,7 @@ const row = (table, id) => memory.prepare(`SELECT * FROM "${table}" WHERE id = ?
       return findRows(node.props?.children);
     };
     memory.prepare('UPDATE "Message" SET "createdAt" = ? WHERE "createdAt" IS NULL').run('2026-11-10 12:00:00'); // DEFAULT now() de PostgreSQL
-    const consultas = load('apps/web/src/app/[locale]/panel/consultas/page.tsx').default;
+    const consultas = load('apps/web/src/app/[locale]/panel/bandeja/page.tsx').default;
     const mensajes = load('apps/web/src/app/[locale]/admin/mensajes/page.tsx').default;
     for (const who of ['admin', 'a']) {
       setSession({ user: { id: who } });
@@ -194,7 +194,7 @@ const row = (table, id) => memory.prepare(`SELECT * FROM "${table}" WHERE id = ?
       assert.equal(adminRows.find(r => r.id === attributed.id).referredBy, 'Ana Promotora', `mensajes (${who})`);
     }
     for (const file of ['apps/web/src/components/panel/Inquiries.tsx', 'apps/web/src/components/MensajesList.tsx']) {
-      assert.match(fs.readFileSync(file, 'utf8'), /referredBy && .*\(["']referredBy["'], \{ name: (row|m)\.referredBy \}\)/, file);
+      assert.match(fs.readFileSync(file, 'utf8'), /referredBy (?:&&|\?) .*\(["']referredBy["'], \{ name: (row|m)\.referredBy \}\)/, file);
     }
 
     // 9. Permiso del colaborador para crear sus propios enlaces.

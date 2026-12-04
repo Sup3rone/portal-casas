@@ -38,6 +38,14 @@
     "dark": "Activer le mode sombre"
   },
   "panel": {
+    "inboxTitle": "Boîte de réception",
+    "inboxSummary": "Demandes et messages au même endroit · {total} au total, {unread} non lus",
+    "inboxPending": "À confirmer",
+    "inboxRegistered": "Inscrit",
+    "inboxDirect": "Direct",
+    "inboxOpen": "Voir et confirmer les dates",
+    "inboxUnreadDot": "Non lu",
+    "inboxPast": "Passée",
     "cleaningSource": "Ménage / préparation ({source})",
     "externalBlockSource": "Blocage {source}",
     "heroVideoUploadFailed": "La vidéo n’a pas pu être ajoutée. Réessayez ; votre configuration précédente est conservée.",

@@ -1,0 +1,22 @@
+/* T-5707: el asistente de alta muestra un paso a la vez. Los campos siguen dentro del mismo <form> (se envían todos al
+   guardar); solo se ocultan los de otros pasos y, en el paso 1, los idiomas no elegidos. */
+.wizard[data-current-step="1"] [data-step]:not([data-step="1"]),
+.wizard[data-current-step="2"] [data-step]:not([data-step="2"]),
+.wizard[data-current-step="3"] [data-step]:not([data-step="3"]),
+.wizard[data-current-step="4"] [data-step]:not([data-step="4"]),
+.wizard[data-current-step="5"] [data-step]:not([data-step="5"]),
+.wizard[data-current-step="6"] [data-step]:not([data-step="6"]),
+.wizard[data-lang="es"] [data-lang]:not([data-lang="es"]),
+.wizard[data-lang="en"] [data-lang]:not([data-lang="en"]),
+.wizard[data-lang="fr"] [data-lang]:not([data-lang="fr"]) { display: none !important; }
+/* El botón de guardar del formulario lo sustituyen los del asistente. */
+.wizard [data-form-save] { display: none !important; }
+.wizard[data-current-step="4"] form { display: none; }
+/* panel-skin pinta todos los botones; estos se ven como el menú (pasos), píldora clara y acción principal oscura. */
+:global(.panel-skin) .wizard button.step { justify-content: flex-start; min-width: 0; background-color: transparent; color: var(--panel-muted); font-weight: 400; }
+:global(.panel-skin) .wizard button.step:hover:not([aria-current]) { background-color: var(--panel-accent); }
+:global(.panel-skin) .wizard button.step[aria-current="step"] { background-color: var(--panel-selected); color: var(--panel-on-selected); font-weight: 700; }
+:global(.panel-skin) .wizard button.pill { border: 1px solid var(--panel-border); background-color: var(--panel-surface); color: var(--panel-text); }
+:global(.panel-skin) .wizard button.primary { background-color: var(--panel-selected); color: var(--panel-on-selected); }
+:global(.panel-skin) .wizard button.primary:hover:not(:disabled) { background-color: var(--panel-selected); opacity: .9; }
+:global(.panel-skin) .wizard button.link { min-width: 0; background-color: transparent; text-decoration: underline; }

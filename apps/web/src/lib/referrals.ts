@@ -89,8 +89,13 @@ export async function listPartners(manager: PropertyManager) {
   const rows = await db.select({ ...partnerFields,
     linkCount: sql<number>`(select count(*) from "ReferralLink" l where l."partnerId" = "Partner"."id")`,
     bookingCount: sql<number>`(select count(*) from "Booking" b where b."referredByPartnerId" = "Partner"."id" ${ownerBookingScope(manager, 'b')})`,
+    // T-5707: consultas referidas (mismo alcance que las reservas: el dueño solo cuenta las de sus casas) y el enlace
+    // más reciente para «Copiar enlace» en la lista.
+    inquiryCount: sql<number>`(select count(*) from "Message" m where m."referredByPartnerId" = "Partner"."id" ${ownerBookingScope(manager, 'm')})`,
+    linkCode: sql<string | null>`(select l."code" from "ReferralLink" l where l."partnerId" = "Partner"."id" order by l."createdAt" desc, l."id" limit 1)`,
+    linkSlug: sql<string | null>`(select p."slug" from "ReferralLink" l left join "Property" p on p."id" = l."propertyId" where l."partnerId" = "Partner"."id" order by l."createdAt" desc, l."id" limit 1)`,
   }).from(partners).where(managedPartners(manager)).orderBy(desc(partners.active), asc(partners.name));
-  return rows.map(row => ({ ...row, linkCount: Number(row.linkCount), bookingCount: Number(row.bookingCount) }));
+  return rows.map(row => ({ ...row, linkCount: Number(row.linkCount), bookingCount: Number(row.bookingCount), inquiryCount: Number(row.inquiryCount) }));
 }
 
 /** Ajeno o inexistente: 404 (no se distingue para no revelar referidores de otros dueños). */

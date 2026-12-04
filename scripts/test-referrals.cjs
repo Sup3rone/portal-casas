@@ -164,7 +164,8 @@ const row = (table, id) => memory.prepare(`SELECT * FROM "${table}" WHERE id = ?
     const flat = node => !node || typeof node !== 'object' ? String(node ?? '') : [node.props?.children].flat(Infinity).map(flat).join('') + ' ' + Object.values(node.props ?? {}).filter(v => typeof v === 'string').join(' ');
     for (const locale of ['es', 'en', 'fr']) {
       const list = flat(await listPage({ params: Promise.resolve({ locale }) }));
-      assert.ok(list.includes('Ana Promotora') && list.includes('20.00%'), locale);
+      assert.ok(list.includes('Ana Promotora') && list.includes('20 %') && !list.includes('20.00'), locale); // T-5707: «20 %» sin decimales de más
+      assert.ok(list.includes('?ref='), `Copiar enlace en la lista (${locale})`);
       const page = flat(await expand(await detailPage({ params: Promise.resolve({ locale, id: ana }) })));
       assert.ok(page.includes('http://localhost:3000/casas/pa?ref=CASA-AZUL'), `URL copiable (${locale})`);
     }

@@ -38,6 +38,18 @@
     "dark": "Activar modo oscuro"
   },
   "panel": {
+    "wizardSteps": {"basic": "Información básica", "location": "Ubicación", "capacity": "Capacidad y precios", "photos": "Fotos", "contact": "Contacto y limpieza", "calendar": "Calendario externo"},
+    "wizardOptional": "(opcional)",
+    "wizardStep": "Paso {step} de {total}",
+    "wizardLanguage": "Idioma del título y la descripción",
+    "wizardLang": {"es": "Español", "en": "Inglés · auto", "fr": "Francés · auto"},
+    "wizardPhotosHint": "Las fotos se suben en la ficha de la casa. Al guardar te llevamos ahí para agregarlas y elegir la portada.",
+    "wizardCalendarAnnual": "Las rentas anuales no usan calendario externo; puedes guardar.",
+    "wizardCancel": "Cancelar",
+    "wizardBack": "Anterior",
+    "wizardSaveDraft": "Guardar borrador",
+    "wizardNext": "Siguiente: {step}",
+    "wizardCreate": "Crear propiedad",
     "inboxTitle": "Bandeja",
     "inboxSummary": "Consultas y mensajes en un solo lugar · {total} en total, {unread} sin leer",
     "inboxPending": "Por confirmar",
@@ -661,6 +673,15 @@
     "useAutoDone": "Se traducirá del español al guardar."
   },
   "referrals": {
+    "newReferrer": "Nuevo referidor",
+    "close": "Cerrar",
+    "view": "Ver",
+    "viewPartner": "Ver {name}",
+    "actions": "Acciones",
+    "activeCount": "Referidores activos",
+    "inquiriesReferred": "Consultas referidas",
+    "bookingsAttributed": "Reservas atribuidas",
+    "inquiriesSub": "{count, plural, =0 {Sin consultas aún} one {# consulta referida} other {# consultas referidas}}",
     "title": "Referidos",
     "intro": "Colaboradores que promueven el sitio con su enlace o código. Nada se borra: un colaborador se desactiva y sus enlaces dejan de atribuir.",
     "newPartner": "Nuevo colaborador",
@@ -794,6 +815,11 @@
     "emailFooter": "Correo automático de ALIA for Rent. Marca el pago como «pagado» o el mantenimiento como «en proceso» en la pantalla de Gastos de cada casa para que deje de aparecer."
   },
   "monthlyReport": {
+    "downloadMenu": "Descargar",
+    "amountsNote": "Montos en MXN.",
+    "autoActive": "Activo · {count, plural, one {# correo} other {# correos}}",
+    "autoInactive": "Inactivo · sin correos",
+    "viewCalendar": "Ver calendario",
     "cleaningRow": "Limpieza / preparación (deducido de Airbnb)",
     "cleaningNights": "Noches de limpieza / preparación: {count}",
     "navTitle": "Reporte mensual",

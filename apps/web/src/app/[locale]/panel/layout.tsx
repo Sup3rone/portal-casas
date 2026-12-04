@@ -3,6 +3,7 @@ import { Link } from '@/i18n/navigation';
 import { panelMember } from '@/lib/panel-server';
 import { privateMetadata } from '@/lib/seo';
 import RegisterServiceWorker from '@/components/panel/RegisterServiceWorker';
+import PanelNavActive from '@/components/panel/PanelNavActive';
 
 export const metadata = privateMetadata;
 
@@ -21,30 +22,37 @@ export default async function PanelLayout({ children, params }: { children: Reac
   // T-5201: la misma lista de enlaces va en el menú de escritorio (md+) y dentro de «Más» de la barra móvil.
   // T-5322: el diseñador solo ve Contenido (ni Vender, ni reservas, ni referidores, ni usuarios).
   const designer = manager.role === 'DESIGNER';
-  const links = designer ? <Link href="/panel/contenido" className="font-semibold text-green-700 dark:text-green-400">{content('title')}</Link> : <>
-      <Link href="/panel/vender" className="font-semibold text-green-700 dark:text-green-400">{vendor('navSell')}</Link>
+  // T-5704: menú agrupado (Propiedades / Huéspedes / Negocio / Administración) según el lienzo del rediseño; mismos
+  // enlaces por rol que antes (las pruebas de acceso leen este bloque).
+  const g = 'px-3 pb-1 pt-4 text-xs font-bold uppercase tracking-wide text-[#5c554b] first:pt-0 dark:text-gray-400';
+  const l = 'panel-nav-link flex min-h-10 items-center rounded-lg px-3 text-sm';
+  const links = designer ? <Link href="/panel/contenido" className={l}>{content('title')}</Link> : <>
       {manager.role === 'COLLABORATOR' && <>
-      <Link href="/panel" className="font-semibold text-green-700 dark:text-green-400">{t('properties')}</Link>
-      <Link href="/panel/nueva" className="text-green-700 dark:text-green-400">{t('newProperty')}</Link>
-      <Link href="/panel/consultas" className="text-green-700 dark:text-green-400">{t('messages')}</Link>
-      <Link href="/admin/mensajes" className="text-green-700 dark:text-green-400">{nav('mensajes')}</Link>
-      <Link href="/admin/tarifas" className="text-green-700 dark:text-green-400">{nav('tarifas')}</Link>
+      <p className={g}>{t('navGroupProperties')}</p>
+      <Link href="/panel" className={l}>{t('properties')}</Link>
+      <Link href="/panel/nueva" className={l}>{t('newProperty')}</Link>
+      <Link href="/admin/tarifas" className={l}>{nav('tarifas')}</Link>
+      <Link href="/panel/calendario" className={l}>{nav('calendario')}</Link>
+      <p className={g}>{t('navGroupGuests')}</p>
+      <Link href="/panel/consultas" className={l}>{t('messages')}</Link>
+      <Link href="/admin/mensajes" className={l}>{nav('mensajes')}</Link>
       </>}
-      {manager.role === 'COLLABORATOR' && <Link href="/panel/calendario" className="text-green-700 dark:text-green-400">{nav('calendario')}</Link>}
+      {manager.role === 'ADMIN' && <p className={g}>{t('navGroupProperties')}</p>}
+      {manager.role === 'ADMIN' && <Link href="/admin/calendario" className={l}>{nav('calendario')}</Link>}
+      {manager.role === 'ADMIN' && <p className={g}>{t('navGroupGuests')}</p>}
       {/* T-4738: reservas con desglose de precio (ADMIN todas; colaborador las suyas). */}
-      <Link href="/panel/reservas" className="text-green-700 dark:text-green-400">{t('bookings')}</Link>
+      <Link href="/panel/reservas" className={l}>{t('bookings')}</Link>
+      <p className={g}>{t('navGroupBusiness')}</p>
       {/* T-4739: reporte mensual de comisiones, solo para el colaborador (el ADMIN administra funcionalidades). */}
-      {manager.role === 'COLLABORATOR' && <Link href="/panel/reporte" className="text-green-700 dark:text-green-400">{report('navTitle')}</Link>}
-      {/* T-4767: «Mis referidos» (T-4736) descontinuado en UI; el dueño usa «Mis referidores». */}
-      {manager.role === 'ADMIN' && <Link href="/panel/usuarios" className="text-green-700 dark:text-green-400">{admin('title')}</Link>}
-      {manager.role === 'ADMIN' && <Link href="/panel/contenido" className="text-green-700 dark:text-green-400">{content('title')}</Link>}
+      {manager.role === 'COLLABORATOR' && <Link href="/panel/reporte" className={l}>{report('navTitle')}</Link>}
+      {/* T-4767: el ADMIN ve todos los referidores; el dueño (COLLABORATOR) administra los suyos. «Mis referidos» (T-4736) descontinuado. */}
+      <Link href="/panel/referidos" className={l}>{referrals(manager.role === 'ADMIN' ? 'title' : 'ownerTitle')}</Link>
+      <Link href="/panel/vender" className={l}>{vendor('navSell')}</Link>
+      {manager.role === 'ADMIN' && <p className={g}>{t('navGroupAdmin')}</p>}
+      {manager.role === 'ADMIN' && <Link href="/panel/usuarios" className={l}>{admin('title')}</Link>}
+      {manager.role === 'ADMIN' && <Link href="/panel/contenido" className={l}>{content('title')}</Link>}
       {/* T-5310: bitácora de correos enviados (solo ADMIN). */}
-      {manager.role === 'ADMIN' && <Link href="/panel/correos" className="text-green-700 dark:text-green-400">{emails('navTitle')}</Link>}
-      {/* T-4767: el ADMIN ve todos los referidores; el dueño (COLLABORATOR) administra los suyos. */}
-      <Link href="/panel/referidos" className="text-green-700 dark:text-green-400">{referrals(manager.role === 'ADMIN' ? 'title' : 'ownerTitle')}</Link>
-      {manager.role === 'ADMIN' && <>
-        <Link href="/admin/calendario" className="text-green-700 dark:text-green-400">{nav('calendario')}</Link>
-      </>}
+      {manager.role === 'ADMIN' && <Link href="/panel/correos" className={l}>{emails('navTitle')}</Link>}
   </>;
   // T-5201: en el teléfono, una barra fija con los accesos del vendedor; el resto, en «Más». El ADMIN no tiene
   // «Consultas» en el panel, así que su tercer acceso es Reservas.
@@ -54,11 +62,13 @@ export default async function PanelLayout({ children, params }: { children: Reac
     manager.role === 'ADMIN' ? { href: '/panel/reservas', label: t('bookings') } : { href: '/panel/consultas', label: t('messages') },
   ];
   const tab = 'flex min-h-14 items-center justify-center px-1 text-center text-sm font-semibold text-green-800 dark:text-green-300';
-  return <main data-panel-palette="paper" className="panel-skin mx-auto max-w-6xl space-y-6 px-4 pb-28 pt-6 md:space-y-8 md:py-10">
-    <nav aria-label={t('title')} className="hidden md:flex flex-wrap gap-6 border-b pb-4 dark:border-gray-700">
+  // T-5704: en escritorio, menú lateral fijo a la izquierda y contenido a la derecha (lienzo del rediseño).
+  return <main data-panel-palette="paper" className="panel-skin mx-auto max-w-7xl px-4 pb-28 pt-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:py-10">
+    <nav id="panel-nav" aria-label={t('title')} className="hidden md:flex md:sticky md:top-6 md:flex-col md:gap-0.5 md:self-start">
       {links}
     </nav>
-    {children}
+    <PanelNavActive navId="panel-nav" />
+    <div className="min-w-0 space-y-6 md:space-y-8">{children}</div>
     {/* T-5213: la app instalada (PWA/TWA) necesita el service worker; se registra desde el panel. */}
     <RegisterServiceWorker />
     <nav data-mobile-nav="" aria-label={vendor('mobileNav')} className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-gray-700 dark:bg-gray-900/95">
@@ -67,7 +77,7 @@ export default async function PanelLayout({ children, params }: { children: Reac
         <li>
           <details className="group relative">
             <summary className={`${tab} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>{vendor('more')}</summary>
-            <div className="absolute bottom-full right-2 mb-2 flex w-64 flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-xl dark:border-gray-700 dark:bg-gray-900">
+            <div className="absolute bottom-full right-2 mb-2 flex max-h-[70vh] w-64 flex-col gap-0.5 overflow-y-auto rounded-xl border border-gray-200 bg-white p-4 shadow-xl dark:border-gray-700 dark:bg-gray-900">
               {links}
             </div>
           </details>

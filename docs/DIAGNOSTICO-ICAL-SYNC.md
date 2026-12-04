@@ -215,3 +215,15 @@ Rediseño del calendario del panel según el lienzo «Alia for Rent — Rediseñ
   - El usuario vio el calendario muy pequeño. Además, en horizontal los días medían 30 px, porque la regla móvil solo se activaba por debajo de 768 px.
   - **Ahora:** filas de 56 px; días de 40 px en escritorio y **44 px en cualquier pantalla táctil** (`pointer: coarse`), sin importar el ancho; textos más grandes. En pantallas angostas la columna del nombre mide 104 px y la ocupación se lee corta («25/31 noches»).
   - Revisión automática en el teléfono: 0 de 129 botones por debajo de 44 × 44 px, sin desborde horizontal, sin texto menor de 12 px y sin errores de consola. Se comprobaron a mano el detalle al tocar un día y el desplazamiento lateral con los nombres fijos.
+
+### T-5704 (ampliación): menú lateral agrupado y «Mis propiedades» (rediseño del panel)
+
+- **Menú** (`panel/layout.tsx`): en escritorio pasa a una columna fija a la izquierda, con grupos **Propiedades / Huéspedes / Negocio** y **Administración** (solo ADMIN).
+  - Mismos enlaces por rol que antes; las pruebas de acceso los leen.
+  - `PanelNavActive` marca la sección actual con `aria-current`.
+  - Estilos en `panel-skin.css`: enlaces planos, el activo con el color de selección y 44 px de alto en pantallas táctiles.
+  - El celular conserva su barra inferior y «Más».
+- **Mis propiedades** (`panel/page.tsx` + `lib/panel-property-cards.ts`): tarjeta con portada (`Media`), estado, consultas y sin leer, y próxima estancia real (sin bloqueos, limpiezas ni bloqueos del dueño).
+  - Editar y Gastos quedan a la vista. En la casa publicada, **Despublicar** pasa al menú ⋯ y pide confirmación. En el borrador, Publicar/Aprobar sigue a la vista.
+  - «Crear propiedad» es la acción principal (`panel-primary`).
+- **Lección:** dentro de una subconsulta en `sql\`\``, `${properties.id}` sale sin el nombre de la tabla y se resolvía contra la tabla interna (`Media.id`, `Message.id`). Hay que escribir `"Property"."id"`. Lo atrapó la prueba nueva.

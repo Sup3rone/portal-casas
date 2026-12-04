@@ -170,7 +170,7 @@ const row = (table, id) => memory.prepare(`SELECT * FROM "${table}" WHERE id = ?
     }
     await assert.rejects(() => detailPage({ params: Promise.resolve({ locale: 'es', id: 'missing' }) }), e => e.status === 404);
     const layout = fs.readFileSync('apps/web/src/app/[locale]/panel/layout.tsx', 'utf8');
-    assert.match(layout, /<Link href="\/panel\/referidos" className="[^"]+">\{referrals\(manager\.role === 'ADMIN' \? 'title' : 'ownerTitle'\)\}<\/Link>/, 'Menú para ADMIN y dueño');
+    assert.match(layout, /<Link href="\/panel\/referidos" className=(?:"[^"]+"|\{\w+\})>\{referrals\(manager\.role === 'ADMIN' \? 'title' : 'ownerTitle'\)\}<\/Link>/, 'Menú para ADMIN y dueño');
     for (const locale of ['es', 'en', 'fr']) {
       const keys = Object.keys(JSON.parse(fs.readFileSync(`apps/web/messages/${locale}.json`, 'utf8')).referrals);
       assert.deepEqual(keys.sort(), Object.keys(JSON.parse(fs.readFileSync('apps/web/messages/es.json', 'utf8')).referrals).sort(), locale);

@@ -122,3 +122,11 @@ body:has(.panel-skin[data-panel-palette="paper"]) > footer {
 }
 body:has(.panel-skin[data-panel-palette="paper"]) > footer :is(h3, h4, a) { color: var(--chrome-text); }
 body:has(.panel-skin[data-panel-palette="paper"]) > footer :is(p, ul, .text-gray-500) { color: var(--chrome-muted); }
+/* T-5704: menú lateral agrupado (rediseño): enlaces planos, el activo relleno con el color de selección; y la
+   acción principal de una pantalla («Crear propiedad») en el color de selección en lugar del acento. */
+.panel-skin a.panel-nav-link { background-color: transparent; font-weight: 400; min-height: 2.5rem; justify-content: flex-start; }
+@media (pointer: coarse) { .panel-skin a.panel-nav-link { min-height: var(--panel-touch); } }
+.panel-skin a.panel-nav-link:hover { background-color: var(--panel-accent); }
+.panel-skin a.panel-nav-link[aria-current="page"] { background-color: var(--panel-selected); color: var(--panel-on-selected); font-weight: var(--panel-weight); }
+.panel-skin a.panel-primary { background-color: var(--panel-selected); color: var(--panel-on-selected); }
+.panel-skin a.panel-primary:hover { background-color: var(--panel-selected); color: var(--panel-on-selected); opacity: 0.9; }

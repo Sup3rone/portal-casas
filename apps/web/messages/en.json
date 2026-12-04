@@ -38,6 +38,18 @@
     "dark": "Switch to dark mode"
   },
   "panel": {
+    "wizardSteps": {"basic": "Basic information", "location": "Location", "capacity": "Capacity and prices", "photos": "Photos", "contact": "Contact and cleaning", "calendar": "External calendar"},
+    "wizardOptional": "(optional)",
+    "wizardStep": "Step {step} of {total}",
+    "wizardLanguage": "Language of the title and description",
+    "wizardLang": {"es": "Spanish", "en": "English · auto", "fr": "French · auto"},
+    "wizardPhotosHint": "Photos are uploaded on the property page. When you save, we take you there to add them and pick the cover.",
+    "wizardCalendarAnnual": "Annual rentals do not use an external calendar; you can save.",
+    "wizardCancel": "Cancel",
+    "wizardBack": "Back",
+    "wizardSaveDraft": "Save draft",
+    "wizardNext": "Next: {step}",
+    "wizardCreate": "Create property",
     "inboxTitle": "Inbox",
     "inboxSummary": "Inquiries and messages in one place · {total} total, {unread} unread",
     "inboxPending": "To confirm",
@@ -661,6 +673,15 @@
     "useAutoDone": "It will be translated from Spanish when you save."
   },
   "referrals": {
+    "newReferrer": "New referrer",
+    "close": "Close",
+    "view": "View",
+    "viewPartner": "View {name}",
+    "actions": "Actions",
+    "activeCount": "Active referrers",
+    "inquiriesReferred": "Referred inquiries",
+    "bookingsAttributed": "Attributed bookings",
+    "inquiriesSub": "{count, plural, =0 {No inquiries yet} one {# referred inquiry} other {# referred inquiries}}",
     "title": "Referrals",
     "intro": "Partners who promote the site with their own link or code. Nothing is deleted: a partner is deactivated and their links stop attributing.",
     "newPartner": "New partner",
@@ -794,6 +815,11 @@
     "emailFooter": "Automatic email from ALIA for Rent. Mark the payment as “paid” or the maintenance as “in progress” on each home’s Expenses screen so it stops showing up."
   },
   "monthlyReport": {
+    "downloadMenu": "Download",
+    "amountsNote": "Amounts in MXN.",
+    "autoActive": "Active · {count, plural, one {# email} other {# emails}}",
+    "autoInactive": "Inactive · no emails",
+    "viewCalendar": "View calendar",
     "cleaningRow": "Cleaning / preparation (inferred from Airbnb)",
     "cleaningNights": "Cleaning / preparation nights: {count}",
     "navTitle": "Monthly report",

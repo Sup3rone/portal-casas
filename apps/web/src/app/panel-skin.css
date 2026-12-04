@@ -130,3 +130,7 @@ body:has(.panel-skin[data-panel-palette="paper"]) > footer :is(p, ul, .text-gray
 .panel-skin a.panel-nav-link[aria-current="page"] { background-color: var(--panel-selected); color: var(--panel-on-selected); font-weight: var(--panel-weight); }
 .panel-skin a.panel-primary { background-color: var(--panel-selected); color: var(--panel-on-selected); }
 .panel-skin a.panel-primary:hover { background-color: var(--panel-selected); color: var(--panel-on-selected); opacity: 0.9; }
+/* T-5707: botón principal (Nuevo referidor) y Cerrar del panel lateral. */
+.panel-skin button.panel-drawer-open { background-color: var(--panel-selected); color: var(--panel-on-selected); }
+.panel-skin button.panel-drawer-open:hover:not(:disabled) { background-color: var(--panel-selected); opacity: 0.9; }
+.panel-skin button.panel-drawer-close { min-width: 0; background-color: transparent; }

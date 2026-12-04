@@ -38,6 +38,18 @@
     "dark": "Activer le mode sombre"
   },
   "panel": {
+    "wizardSteps": {"basic": "Informations de base", "location": "Emplacement", "capacity": "Capacité et prix", "photos": "Photos", "contact": "Contact et ménage", "calendar": "Calendrier externe"},
+    "wizardOptional": "(facultatif)",
+    "wizardStep": "Étape {step} sur {total}",
+    "wizardLanguage": "Langue du titre et de la description",
+    "wizardLang": {"es": "Espagnol", "en": "Anglais · auto", "fr": "Français · auto"},
+    "wizardPhotosHint": "Les photos se téléversent sur la fiche du logement. À l’enregistrement, nous vous y emmenons pour les ajouter et choisir la couverture.",
+    "wizardCalendarAnnual": "Les locations annuelles n’utilisent pas de calendrier externe ; vous pouvez enregistrer.",
+    "wizardCancel": "Annuler",
+    "wizardBack": "Précédent",
+    "wizardSaveDraft": "Enregistrer le brouillon",
+    "wizardNext": "Suivant : {step}",
+    "wizardCreate": "Créer le logement",
     "inboxTitle": "Boîte de réception",
     "inboxSummary": "Demandes et messages au même endroit · {total} au total, {unread} non lus",
     "inboxPending": "À confirmer",
@@ -662,6 +674,15 @@
     "useAutoDone": "Sera traduit de l’espagnol à l’enregistrement."
   },
   "referrals": {
+    "newReferrer": "Nouveau parrain",
+    "close": "Fermer",
+    "view": "Voir",
+    "viewPartner": "Voir {name}",
+    "actions": "Actions",
+    "activeCount": "Parrains actifs",
+    "inquiriesReferred": "Demandes parrainées",
+    "bookingsAttributed": "Réservations attribuées",
+    "inquiriesSub": "{count, plural, =0 {Aucune demande pour l’instant} one {# demande parrainée} other {# demandes parrainées}}",
     "title": "Parrainage",
     "intro": "Partenaires qui promeuvent le site avec leur propre lien ou code. Rien n’est supprimé : un partenaire est désactivé et ses liens n’attribuent plus.",
     "newPartner": "Nouveau partenaire",
@@ -795,6 +816,11 @@
     "emailFooter": "E-mail automatique d’ALIA for Rent. Marquez le paiement comme « payé » ou l’entretien comme « en cours » dans l’écran Dépenses de chaque logement pour qu’il n’apparaisse plus."
   },
   "monthlyReport": {
+    "downloadMenu": "Télécharger",
+    "amountsNote": "Montants en MXN.",
+    "autoActive": "Actif · {count, plural, one {# e-mail} other {# e-mails}}",
+    "autoInactive": "Inactif · aucun e-mail",
+    "viewCalendar": "Voir le calendrier",
     "cleaningRow": "Ménage / préparation (déduit d’Airbnb)",
     "cleaningNights": "Nuits de ménage / préparation : {count}",
     "navTitle": "Rapport mensuel",

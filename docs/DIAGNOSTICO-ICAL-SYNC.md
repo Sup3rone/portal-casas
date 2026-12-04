@@ -232,3 +232,8 @@ Rediseño del calendario del panel según el lienzo «Alia for Rent — Rediseñ
   - El contenido de tarifas está en `admin/tarifas/view.tsx`, y se llama como función para revisar los permisos antes de pintar.
   - Las acciones de tarifas vuelven a la página de origen (`returnTo`, que solo acepta `/panel/tarifas` o `/admin/tarifas`).
   - Las rutas `/admin` siguen funcionando; por ejemplo, el enlace del correo de aviso de consulta.
+- **Secciones de la propiedad bajo el menú lateral:**
+  - En escritorio el riel de secciones (al editar una propiedad) ya no ocupa una columna a la derecha. `RailDock` lo acopla con `createPortal` al hueco `#panel-side-slot` del layout, bajo el menú. En móvil, o donde no exista el hueco, se queda plegable arriba del editor.
+  - El CSS oculta el riel en su sitio si el hueco existe (`body:has(#panel-side-slot)`), para que no salte antes de acoplarse.
+  - `PanelNavActive` ignora los enlaces del hueco, que son anclas de la propia página.
+  - Las filas tienen el estilo del menú: nombre, interruptor y flechas. En pantallas táctiles los objetivos son de 44 px. Revisado en el Samsung en vertical: 0 de 27 objetivos pequeños y sin desborde.

@@ -64,8 +64,10 @@ export default async function PanelLayout({ children, params }: { children: Reac
   const tab = 'flex min-h-14 items-center justify-center px-1 text-center text-sm font-semibold text-green-800 dark:text-green-300';
   // T-5704: en escritorio, menú lateral fijo a la izquierda y contenido a la derecha (lienzo del rediseño).
   return <main data-panel-palette="paper" className="panel-skin mx-auto max-w-7xl px-4 pb-28 pt-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:py-10">
-    <nav id="panel-nav" aria-label={t('title')} className="hidden md:flex md:sticky md:top-6 md:flex-col md:gap-0.5 md:self-start">
+    <nav id="panel-nav" aria-label={t('title')} className="hidden md:flex md:sticky md:top-6 md:max-h-[calc(100dvh-3rem)] md:flex-col md:gap-0.5 md:self-start md:overflow-y-auto md:pb-4">
       {links}
+      {/* T-5704: herramientas de la página (p. ej. secciones al editar una propiedad) bajo el menú, en escritorio. */}
+      <div id="panel-side-slot" />
     </nav>
     <PanelNavActive navId="panel-nav" />
     <div className="min-w-0 space-y-6 md:space-y-8">{children}</div>

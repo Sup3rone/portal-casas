@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
@@ -8,6 +9,19 @@ import { panelRequest, savedKey, savedKeys, buttonClass, inputClass } from './re
 import { AutoTranslationHint, AutoTranslationControl } from './AutoTranslation';
 import { sectionOrder, sectionModules, type ModuleName } from '@/lib/section-modules';
 import styles from './PropertySectionsEditor.module.css';
+
+// T-5704: en escritorio el riel de secciones se acopla bajo el menú lateral del panel (#panel-side-slot) en lugar de
+// ocupar una columna a la derecha. Sin ese hueco (móvil, otra página) se queda en su sitio, plegable.
+function RailDock({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)');
+    const update = () => setSlot(media.matches ? document.getElementById('panel-side-slot') : null);
+    update(); media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return slot ? createPortal(children, slot) : <>{children}</>;
+}
 
 const moduleId = (propertyId: string, name: ModuleName) => `property-module-${encodeURIComponent(propertyId)}-${name}`;
 
@@ -128,30 +142,30 @@ export default function PropertySectionsEditor({ propertyId, sections, media, mo
   const photos = media.filter(photo => photo.type === 'PHOTO');
   return <section className={styles.editor}><h2 className="mb-4 text-2xl font-semibold">{t('title')}</h2>
     <div className={styles.layout}>
-    <aside className={styles.rail}>
+    <RailDock><aside className={styles.rail}>
+      <p className={styles.dockTitle}>{t('title')}</p>
       <button type="button" aria-expanded={railOpen} aria-controls={`modules-rail-${encodeURIComponent(propertyId)}`} onClick={() => setRailOpen(open => !open)} className={`${styles.menuButton} ${buttonClass}`}>{t('title')}</button>
       <div id={`modules-rail-${encodeURIComponent(propertyId)}`} className={styles.railBody} data-open={railOpen}>
-        <p className="mb-3 text-sm">{t('modulesHint')}</p>
-        <nav aria-label={t('title')}><ul className="space-y-2">
+        <p className={styles.hint}>{t('modulesHint')}</p>
+        <nav aria-label={t('title')}><ul className={styles.list}>
           {order.map((name, index) => <li key={name} data-module={name} className={styles.railItem} draggable={!busy && name !== 'reserva'}
             onDragStart={event => { if (name === 'reserva' || busy) { event.preventDefault(); return; } event.dataTransfer.setData('application/x-property-module', name); event.dataTransfer.effectAllowed = 'move'; }}
             onDragOver={event => { if (!busy && name !== 'reserva') event.preventDefault(); }}
             onDrop={event => { event.preventDefault(); const source = event.dataTransfer.getData('application/x-property-module'); if (order.includes(source as ModuleName)) void move(source as ModuleName, name); }}>
-            <a id={`rail-${moduleId(propertyId, name)}`} href={enabled[name] ? `#${moduleId(propertyId, name)}` : undefined} aria-disabled={!enabled[name]} tabIndex={enabled[name] ? undefined : -1} onClick={event => navigate(event, name)} className={styles.moduleLink}>{label(name)}</a>
-            <button type="button" aria-label={label(name)} aria-pressed={enabled[name]} disabled={busy || name === 'reserva'} title={name === 'reserva' ? t('reservationRequired') : undefined} onClick={() => { void toggle(name); }} className={`${styles.switchButton} ${buttonClass}`}>
-              {name === 'reserva' && <span aria-hidden="true">🔒 </span>}{t(enabled[name] ? 'active' : 'inactive')}
+            <a id={`rail-${moduleId(propertyId, name)}`} href={enabled[name] ? `#${moduleId(propertyId, name)}` : undefined} aria-disabled={!enabled[name]} tabIndex={enabled[name] ? undefined : -1} onClick={event => navigate(event, name)} className={styles.moduleLink} title={name === 'reserva' ? undefined : t('dragHint')}>{label(name)}</a>
+            <button type="button" aria-label={label(name)} aria-pressed={enabled[name]} disabled={busy || name === 'reserva'} title={name === 'reserva' ? t('reservationRequired') : undefined} onClick={() => { void toggle(name); }} className={styles.switchButton}>
+              <span aria-hidden="true" className={styles.track}><span className={styles.knob}>{name === 'reserva' ? '🔒' : ''}</span></span><span className="sr-only">{t(enabled[name] ? 'active' : 'inactive')}</span>
             </button>
             {name !== 'reserva' && <div className={styles.moveControls}>
-              <span aria-hidden="true" title={t('dragHint')}>↕</span>
-              <button type="button" aria-label={t('moveUp', { section: label(name) })} disabled={busy || index === 0} onClick={() => moveWithKeyboard(name, order[index - 1])} className={buttonClass}>↑</button>
-              <button type="button" aria-label={t('moveDown', { section: label(name) })} disabled={busy || index >= order.length - 2} onClick={() => moveWithKeyboard(name, order[index + 1])} className={buttonClass}>↓</button>
+              <button type="button" aria-label={t('moveUp', { section: label(name) })} disabled={busy || index === 0} onClick={() => moveWithKeyboard(name, order[index - 1])}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+              <button type="button" aria-label={t('moveDown', { section: label(name) })} disabled={busy || index >= order.length - 2} onClick={() => moveWithKeyboard(name, order[index + 1])}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
             </div>}
           </li>)}
         </ul></nav>
-        <p className="mt-3 text-xs">{t('reservationRequired')}</p>
+        <p className={styles.footnote}>{t('reservationRequired')}</p>
       </div>
-      {message && <p role={savedKeys.has(message) ? 'status' : 'alert'} className="mt-2 text-sm">{panel(message)}</p>}
-    </aside>
+      {message && <p role={savedKeys.has(message) ? 'status' : 'alert'} className="mt-2 px-3 text-sm">{panel(message)}</p>}
+    </aside></RailDock>
     <div className="min-w-0 space-y-4">
     <p role="status" className={styles.state}>{t('visibleCount', { active: order.filter(name => enabled[name]).length, inactive: order.filter(name => !enabled[name]).length })}</p>
     {order.filter(name => enabled[name]).map(name => name !== 'mapa' && name !== 'reserva' ? <SectionForm key={name} name={name} propertyId={propertyId} value={{ ...sections.find(section => section.section === name), ...drafts[name] } as EditorialSection} saved={sections.find(section => section.section === name)} autoTranslated={autoTranslated[name] ?? []} onSaved={() => setDrafts(current => { const next = { ...current }; delete next[name]; return next; })} photos={photos} enabled={enabled[name]} revealed={revealed === name} onDraft={value => setDrafts(current => ({ ...current, [name]: { ...current[name], ...value } }))} /> : <section key={name} data-revealed={revealed === name} id={moduleId(propertyId, name)} aria-describedby={`${moduleId(propertyId, name)}-state`} className={`${styles.module} space-y-4 rounded-2xl border bg-white p-6 dark:border-gray-700 dark:bg-gray-900`}>

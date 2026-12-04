@@ -11,7 +11,8 @@ export default function PanelNavActive({ navId }: { navId: string }) {
   useEffect(() => {
     const nav = document.getElementById(navId);
     if (!nav) return;
-    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href]')];
+    // Solo los enlaces del menú: los del hueco #panel-side-slot son anclas de la página (riel de secciones).
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(a => !a.closest('#panel-side-slot'));
     const path = (href: string) => new URL(href, location.origin).pathname.replace(/\/$/, '');
     // La ruta del hook va sin idioma; los enlaces llevan /es, /en o /fr: se compara con la de la barra de direcciones.
     const current = location.pathname.replace(/\/$/, '');

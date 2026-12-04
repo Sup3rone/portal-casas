@@ -31,11 +31,11 @@ export default async function PanelLayout({ children, params }: { children: Reac
       <p className={g}>{t('navGroupProperties')}</p>
       <Link href="/panel" className={l}>{t('properties')}</Link>
       <Link href="/panel/nueva" className={l}>{t('newProperty')}</Link>
-      <Link href="/admin/tarifas" className={l}>{nav('tarifas')}</Link>
+      <Link href="/panel/tarifas" className={l}>{nav('tarifas')}</Link>
       <Link href="/panel/calendario" className={l}>{nav('calendario')}</Link>
       <p className={g}>{t('navGroupGuests')}</p>
       <Link href="/panel/consultas" className={l}>{t('messages')}</Link>
-      <Link href="/admin/mensajes" className={l}>{nav('mensajes')}</Link>
+      <Link href="/panel/mensajes" className={l}>{nav('mensajes')}</Link>
       </>}
       {manager.role === 'ADMIN' && <p className={g}>{t('navGroupProperties')}</p>}
       {manager.role === 'ADMIN' && <Link href="/admin/calendario" className={l}>{nav('calendario')}</Link>}

@@ -227,3 +227,8 @@ Rediseño del calendario del panel según el lienzo «Alia for Rent — Rediseñ
   - Editar y Gastos quedan a la vista. En la casa publicada, **Despublicar** pasa al menú ⋯ y pide confirmación. En el borrador, Publicar/Aprobar sigue a la vista.
   - «Crear propiedad» es la acción principal (`panel-primary`).
 - **Lección:** dentro de una subconsulta en `sql\`\``, `${properties.id}` sale sin el nombre de la tabla y se resolvía contra la tabla interna (`Media.id`, `Message.id`). Hay que escribir `"Property"."id"`. Lo atrapó la prueba nueva.
+- **Tarifas y Mensajes dentro del panel:** antes enlazaban a `/admin/tarifas` y `/admin/mensajes`, que usan otro layout, así que al pulsarlas se perdía el menú. Ahora tienen su ruta en el panel (`/panel/tarifas`, `/panel/mensajes`) con la misma consulta y los mismos permisos:
+  - La consulta de mensajes está en `lib/manager-messages.ts`.
+  - El contenido de tarifas está en `admin/tarifas/view.tsx`, y se llama como función para revisar los permisos antes de pintar.
+  - Las acciones de tarifas vuelven a la página de origen (`returnTo`, que solo acepta `/panel/tarifas` o `/admin/tarifas`).
+  - Las rutas `/admin` siguen funcionando; por ejemplo, el enlace del correo de aviso de consulta.

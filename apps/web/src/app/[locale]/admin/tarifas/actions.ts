@@ -8,6 +8,12 @@ import { randomUUID } from 'crypto';
 import { getLocale } from 'next-intl/server';
 import { AccessError, managedProperties, managedResource, requirePropertyManager } from '@/lib/property-access';
 
+// T-5704: la página de tarifas vive en /admin/tarifas y dentro del panel (/panel/tarifas); se vuelve a la de origen.
+// Solo esas dos rutas (nunca una URL arbitraria del formulario).
+function returnPath(formData: FormData) {
+  return formData.get('returnTo') === '/panel/tarifas' ? '/panel/tarifas' : '/admin/tarifas';
+}
+
 export async function addTarifa(formData: FormData) {
   const manager = await requirePropertyManager();
   const locale = await getLocale();
@@ -26,7 +32,7 @@ export async function addTarifa(formData: FormData) {
     : startDate >= endDate ? 'tariffRange'
     : !Number.isFinite(weekdayPrice) || !weekdayPrice ? 'tariffWeekday'
     : !Number.isFinite(weekendPrice) || !weekendPrice ? 'tariffWeekend' : null;
-  if (fieldError) redirect(`/${locale}/admin/tarifas?error=${fieldError}`);
+  if (fieldError) redirect(`/${locale}${returnPath(formData)}?error=${fieldError}`);
 
   const result = await db.execute(sql`
     insert into "SeasonRate" ("id", "propertyId", "name", "startDate", "endDate", "weekdayPrice", "weekendPrice", "priority")
@@ -36,7 +42,7 @@ export async function addTarifa(formData: FormData) {
     returning "id"
   `);
   if (!result.rows.length) throw new AccessError(404);
-  revalidatePath('/es/admin/tarifas');
+  revalidatePath(`/${locale}${returnPath(formData)}`);
 }
 
 export async function deleteTarifa(formData: FormData) {
@@ -47,5 +53,5 @@ export async function deleteTarifa(formData: FormData) {
     .where(and(eq(seasonRates.id, id), managedResource(seasonRates.propertyId, manager)))
     .returning({ id: seasonRates.id });
   if (!rows.length) throw new AccessError(404);
-  revalidatePath('/es/admin/tarifas');
+  revalidatePath(`/${await getLocale()}${returnPath(formData)}`);
 }

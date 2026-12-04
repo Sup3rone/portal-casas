@@ -104,7 +104,9 @@ function load(file, source) {
 const schema = load('packages/db/src/schema.ts');
 for (const name of ['users', 'properties', 'messages', 'bookings', 'seasonRates', 'icalFeeds', 'media', 'propertySections', 'blockDates', 'siteContent', 'partners', 'referralLinks', 'reportDeliveries', 'autoTranslations',
   // T-5248: gastos y mantenimientos (el reporte mensual y la página de reporte también los leen).
-  'expenseTypes', 'recurringExpenses', 'expenseEntries', 'maintenances', 'expenseAttachments']) {
+  'expenseTypes', 'recurringExpenses', 'expenseEntries', 'maintenances', 'expenseAttachments',
+  // T-5742: ingresos de Airbnb (el reporte mensual también los lee).
+  'airbnbImports', 'airbnbListingMaps', 'airbnbTransactions']) {
   const config = getTableConfig(schema[name]);
   memory.exec(`CREATE TABLE "${config.name}" (${config.columns.map(column => {
     const numeric = /integer|boolean|double/.test(column.getSQLType());
@@ -117,6 +119,9 @@ memory.exec('CREATE UNIQUE INDEX "Booking_icalFeed_uid_unique" ON "Booking" ("ic
 // T-4736: UNIQUE del código de referido.
 memory.exec('CREATE UNIQUE INDEX "ReferralLink_code_unique" ON "ReferralLink" ("code")');
 memory.exec('CREATE UNIQUE INDEX "Booking_referralMessageId_unique" ON "Booking" ("referralMessageId") WHERE "referralMessageId" IS NOT NULL');
+memory.exec('CREATE UNIQUE INDEX "AirbnbImport_owner_hash_unique" ON "AirbnbImport" ("ownerId", "contentHash")');
+memory.exec('CREATE UNIQUE INDEX "AirbnbListingMap_owner_listing_unique" ON "AirbnbListingMap" ("ownerId", "listingName")');
+memory.exec('CREATE UNIQUE INDEX "AirbnbTransaction_owner_rowKey_unique" ON "AirbnbTransaction" ("ownerId", "rowKey")');
 const client = { query: async (query, values, options) => {
   queryLog.push(query);
   const bindings = [];

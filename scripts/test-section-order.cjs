@@ -71,12 +71,12 @@ async function main() {
     let finish,payload,focused;
     global.requestAnimationFrame=callback=>callback();global.document={getElementById:id=>({focus(){focused=id;}})};
     global.fetch=(url,options)=>{calls++;payload=JSON.parse(options.body);return new Promise(resolve=>{finish=resolve;});};
-    nodes(item('amenidades')).find(node=>node.type==='button'&&node.props.children==='↑').props.onClick();
+    nodes(item('amenidades')).find(node=>node.type==='button'&&node.props['aria-label']==='moveUp').props.onClick();
     assert.equal(items()[0].props['data-module'],'amenidades');
     assert.equal(nodes(render()).find(node=>node.props.name).props.name,'amenidades','Tarjetas se reordenan en vivo');
     assert.equal(focused,'rail-property-module-pa-amenidades');assert.deepEqual(payload.sectionsOrder.slice(0,2),['amenidades','destino']);
     finish(Response.json({success:true}));await new Promise(resolve=>setImmediate(resolve));
-    nodes(item('amenidades')).find(node=>node.type==='button'&&node.props.children==='↓').props.onClick();
+    nodes(item('amenidades')).find(node=>node.type==='button'&&node.props['aria-label']==='moveDown').props.onClick();
     assert.equal(items()[0].props['data-module'],'destino');
     finish(Response.json({error:'error'},{status:500}));await new Promise(resolve=>setImmediate(resolve));
     assert.equal(items()[0].props['data-module'],'amenidades','Fallo revierte orden');

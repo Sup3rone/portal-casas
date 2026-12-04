@@ -21,7 +21,7 @@ async function main() {
     const params = Promise.resolve({ locale });
     const render = value => renderToStaticMarkup(React.createElement(NextIntlClientProvider, { locale, messages, timeZone: 'America/Mexico_City', onError(error) { throw error; } }, value));
     const listed = render(await layout({ params, children: await list({ params }) }));
-    assert.ok(listed.includes(`/${locale}/admin/mensajes`)); assert.ok(listed.includes(`/${locale}/admin/tarifas`)); assert.ok(!listed.includes('/admin/calendario'));
+    assert.ok(listed.includes(`/${locale}/panel/mensajes`)); assert.ok(listed.includes(`/${locale}/panel/tarifas`)); assert.ok(!listed.includes('/admin/')); // T-5704: todo dentro del panel
     assert.ok(listed.includes(t('properties'))); assert.ok(listed.includes('pa')); assert.ok(!listed.includes('/propiedades/pb'));
     const newForm = render(await create({ params }));
     for (const name of ['titleEs', 'titleEn', 'titleFr', 'descEs', 'descEn', 'descFr', 'address', 'state', 'destinationCity', 'maxGuests', 'bedrooms', 'bathrooms', 'lat', 'lng', 'baseWeekdayPrice', 'baseWeekendPrice']) assert.ok(newForm.includes(`name="${name}"`));
@@ -39,7 +39,7 @@ async function main() {
     const admin = render(await list({ params }));
     const adminLayout = render(await layout({ params, children: null }));
     assert.ok(adminLayout.includes(`/${locale}/admin/calendario`));
-    for (const route of ['mensajes', 'tarifas']) assert.ok(!adminLayout.includes(`/${locale}/admin/${route}`));
+    for (const route of ['mensajes', 'tarifas']) assert.ok(!adminLayout.includes(`/${locale}/admin/${route}`) && !adminLayout.includes(`/${locale}/panel/${route}`));
     assert.ok(adminLayout.includes(`/${locale}/panel/usuarios`));
     assert.ok(adminLayout.includes(`/${locale}/panel/contenido`));
     assert.ok(!adminLayout.includes(`href="/${locale}/panel"`));

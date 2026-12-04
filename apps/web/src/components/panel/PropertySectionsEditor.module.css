@@ -14,10 +14,35 @@
 .menuButton { width: 100%; }
 .railBody { display: none; max-height: 45dvh; overflow-y: auto; padding: .25rem; }
 .railBody[data-open="true"] { display: block; margin-top: .75rem; }
-.railItem { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.moveControls { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; width: 100%; }
-.moduleLink { display: flex; align-items: center; min-height: 44px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.switchButton { flex-shrink: 0; max-width: 9rem; overflow-wrap: anywhere; }
+.list { display: grid; gap: .125rem; }
+/* T-5704: fila tipo menú del panel: nombre · interruptor · subir/bajar. */
+.railItem { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .25rem; padding: .125rem .25rem .125rem .75rem; border-radius: .5rem; }
+.railItem:hover { background: var(--panel-accent); }
+.moduleLink { display: flex; align-items: center; min-height: 2.5rem; min-width: 0; font-size: .875rem; overflow-wrap: anywhere; color: var(--panel-text); }
+.moduleLink[aria-disabled="true"] { color: var(--panel-muted); }
+.rail .switchButton { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; min-width: 2.75rem; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.rail .switchButton:disabled { cursor: default; }
+.track { position: relative; display: inline-block; width: 2.25rem; height: 1.25rem; border-radius: 999px; background: var(--panel-border); transition: background-color .15s; }
+.knob { position: absolute; top: .125rem; left: .125rem; display: grid; place-items: center; width: 1rem; height: 1rem; border-radius: 999px; background: #fff; font-size: .5rem; line-height: 1; box-shadow: 0 1px 2px rgb(0 0 0 / 25%); transition: transform .15s; }
+.switchButton[aria-pressed="true"] .track { background: var(--panel-selected); }
+.switchButton[aria-pressed="true"] .knob { transform: translateX(1rem); }
+.switchButton:disabled .track { opacity: .6; }
+.moveControls { display: flex; flex-direction: column; }
+:global(.panel-skin) .rail .moveControls button { display: grid; place-items: center; min-height: 1.25rem; min-width: 1.75rem; height: 1.25rem; padding: 0; border-radius: .375rem; background: transparent; color: var(--panel-muted); }
+:global(.panel-skin) .rail .moveControls button:hover:not(:disabled) { background: var(--panel-accent-hover); color: var(--panel-text); }
+:global(.panel-skin) .rail .moveControls button:disabled { opacity: .3; }
+/* Pantallas táctiles: subir/bajar en su propia fila con objetivos de 44 px. */
+@media (pointer: coarse) {
+  .moveControls { flex-direction: row; }
+  /* En el menú lateral (angosto) las flechas pasan a su propia fila. */
+  :global(#panel-side-slot) .railItem { grid-template-columns: minmax(0, 1fr) auto; }
+  :global(#panel-side-slot) .moveControls { grid-column: 1 / -1; justify-content: flex-end; gap: .5rem; }
+  :global(.panel-skin) .rail .moveControls button { min-height: var(--panel-touch); min-width: var(--panel-touch); height: auto; }
+  .moduleLink, .rail .switchButton { min-height: var(--panel-touch); }
+}
+.hint { margin-bottom: .75rem; font-size: .8125rem; color: var(--panel-muted); }
+.footnote { margin-top: .75rem; font-size: .75rem; color: var(--panel-muted); }
+.dockTitle { display: none; }
 .module { scroll-margin-top: calc(45dvh + 10rem); }
 .state { color: var(--panel-muted); font-size: .875rem; }
 .rail :is(a, button):focus-visible { outline: 2px solid var(--panel-focus); outline-offset: 2px; }
@@ -33,7 +58,7 @@
   }
 }
 
-.moduleLink[aria-disabled="true"] { opacity: .55; cursor: default; }
+.moduleLink[aria-disabled="true"] { cursor: default; }
 .module[data-revealed="true"] { animation: module-arrival 600ms ease-out; }
 @keyframes module-arrival {
   from { opacity: .65; box-shadow: 0 0 0 3px var(--panel-focus); }
@@ -41,4 +66,18 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .module[data-revealed="true"] { animation: none; }
+}
+
+/* T-5704: acoplado bajo el menú lateral del panel (escritorio). */
+:global(#panel-side-slot) .rail { position: static; margin: 0; padding: 0; border: 0; background: transparent; }
+:global(#panel-side-slot) .dockTitle { display: block; padding: 1rem .75rem .25rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .025em; color: var(--panel-muted); }
+:global(#panel-side-slot) .menuButton { display: none; }
+:global(#panel-side-slot) .railBody { display: block; max-height: none; overflow: visible; margin: 0; padding: 0; }
+:global(#panel-side-slot) .hint, :global(#panel-side-slot) .footnote { padding: 0 .75rem; }
+/* Con el hueco del panel presente, el editor ocupa todo el ancho y el riel no se pinta en la columna (evita el salto
+   antes de acoplarse). */
+@media (min-width: 768px) {
+  :global(body:has(#panel-side-slot)) .layout { display: block; }
+  :global(body:has(#panel-side-slot)) .layout > .rail { display: none; }
+  :global(body:has(#panel-side-slot)) .module { scroll-margin-top: 2rem; }
 }

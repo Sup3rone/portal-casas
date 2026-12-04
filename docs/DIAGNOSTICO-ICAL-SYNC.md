@@ -215,3 +215,25 @@ Rediseño del calendario del panel según el lienzo «Alia for Rent — Rediseñ
   - El usuario vio el calendario muy pequeño. Además, en horizontal los días medían 30 px, porque la regla móvil solo se activaba por debajo de 768 px.
   - **Ahora:** filas de 56 px; días de 40 px en escritorio y **44 px en cualquier pantalla táctil** (`pointer: coarse`), sin importar el ancho; textos más grandes. En pantallas angostas la columna del nombre mide 104 px y la ocupación se lee corta («25/31 noches»).
   - Revisión automática en el teléfono: 0 de 129 botones por debajo de 44 × 44 px, sin desborde horizontal, sin texto menor de 12 px y sin errores de consola. Se comprobaron a mano el detalle al tocar un día y el desplazamiento lateral con los nombres fijos.
+
+### T-5704 (ampliación): menú lateral agrupado y «Mis propiedades» (rediseño del panel)
+
+- **Menú** (`panel/layout.tsx`): en escritorio pasa a una columna fija a la izquierda, con grupos **Propiedades / Huéspedes / Negocio** y **Administración** (solo ADMIN).
+  - Mismos enlaces por rol que antes; las pruebas de acceso los leen.
+  - `PanelNavActive` marca la sección actual con `aria-current`.
+  - Estilos en `panel-skin.css`: enlaces planos, el activo con el color de selección y 44 px de alto en pantallas táctiles.
+  - El celular conserva su barra inferior y «Más».
+- **Mis propiedades** (`panel/page.tsx` + `lib/panel-property-cards.ts`): tarjeta con portada (`Media`), estado, consultas y sin leer, y próxima estancia real (sin bloqueos, limpiezas ni bloqueos del dueño).
+  - Editar y Gastos quedan a la vista. En la casa publicada, **Despublicar** pasa al menú ⋯ y pide confirmación. En el borrador, Publicar/Aprobar sigue a la vista.
+  - «Crear propiedad» es la acción principal (`panel-primary`).
+- **Lección:** dentro de una subconsulta en `sql\`\``, `${properties.id}` sale sin el nombre de la tabla y se resolvía contra la tabla interna (`Media.id`, `Message.id`). Hay que escribir `"Property"."id"`. Lo atrapó la prueba nueva.
+- **Tarifas y Mensajes dentro del panel:** antes enlazaban a `/admin/tarifas` y `/admin/mensajes`, que usan otro layout, así que al pulsarlas se perdía el menú. Ahora tienen su ruta en el panel (`/panel/tarifas`, `/panel/mensajes`) con la misma consulta y los mismos permisos:
+  - La consulta de mensajes está en `lib/manager-messages.ts`.
+  - El contenido de tarifas está en `admin/tarifas/view.tsx`, y se llama como función para revisar los permisos antes de pintar.
+  - Las acciones de tarifas vuelven a la página de origen (`returnTo`, que solo acepta `/panel/tarifas` o `/admin/tarifas`).
+  - Las rutas `/admin` siguen funcionando; por ejemplo, el enlace del correo de aviso de consulta.
+- **Secciones de la propiedad bajo el menú lateral:**
+  - En escritorio el riel de secciones (al editar una propiedad) ya no ocupa una columna a la derecha. `RailDock` lo acopla con `createPortal` al hueco `#panel-side-slot` del layout, bajo el menú. En móvil, o donde no exista el hueco, se queda plegable arriba del editor.
+  - El CSS oculta el riel en su sitio si el hueco existe (`body:has(#panel-side-slot)`), para que no salte antes de acoplarse.
+  - `PanelNavActive` ignora los enlaces del hueco, que son anclas de la propia página.
+  - Las filas tienen el estilo del menú: nombre, interruptor y flechas. En pantallas táctiles los objetivos son de 44 px. Revisado en el Samsung en vertical: 0 de 27 objetivos pequeños y sin desborde.

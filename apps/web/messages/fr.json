@@ -189,7 +189,19 @@
     "expenses": "Dépenses",
     "invalidAttachmentType": "Seules les images JPG, PNG ou WebP et les PDF sont acceptés.",
     "invalidAttachmentSize": "Le fichier dépasse 4 Mo.",
-    "attachmentsDisabled": "L’ajout de factures n’est pas encore activé."
+    "attachmentsDisabled": "L’ajout de factures n’est pas encore activé.",
+    "navGroupProperties": "Propriétés",
+    "navGroupGuests": "Voyageurs",
+    "navGroupBusiness": "Activité",
+    "navGroupAdmin": "Administration",
+    "propertiesSummary": "{count, plural, one {# propriété} other {# propriétés}} · {published, plural, one {# publiée} other {# publiées}}",
+    "inquiriesCount": "{count, plural, =0 {Aucune demande} one {# demande} other {# demandes}}",
+    "unreadCount": "{count, plural, one {# non lue} other {# non lues}}",
+    "nextStay": "Prochaine réservation : {date}",
+    "noUpcoming": "Aucune réservation à venir",
+    "moreActions": "Plus d’actions",
+    "noPhoto": "Pas de photo",
+    "unpublishConfirm": "Dépublier « {title} » ? Elle ne sera plus visible sur le site tant qu’elle n’est pas republiée."
   },
   "nav": {
     "menu": "Menu",

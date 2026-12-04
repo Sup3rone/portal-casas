@@ -189,7 +189,19 @@
     "expenses": "Expenses",
     "invalidAttachmentType": "Only JPG, PNG or WebP images and PDF files are accepted.",
     "invalidAttachmentSize": "The file is larger than 4 MB.",
-    "attachmentsDisabled": "Attaching invoices is not enabled yet."
+    "attachmentsDisabled": "Attaching invoices is not enabled yet.",
+    "navGroupProperties": "Properties",
+    "navGroupGuests": "Guests",
+    "navGroupBusiness": "Business",
+    "navGroupAdmin": "Administration",
+    "propertiesSummary": "{count, plural, one {# property} other {# properties}} · {published} published",
+    "inquiriesCount": "{count, plural, =0 {No inquiries} one {# inquiry} other {# inquiries}}",
+    "unreadCount": "{count} unread",
+    "nextStay": "Next booking: {date}",
+    "noUpcoming": "No upcoming bookings",
+    "moreActions": "More actions",
+    "noPhoto": "No photo",
+    "unpublishConfirm": "Unpublish “{title}”? It will no longer show on the site until it is published again."
   },
   "nav": {
     "menu": "Menu",

@@ -382,6 +382,9 @@
     "explorar": "Explorar propiedades"
   },
   "coverEditor": {
+    "choose": "Elegir fotos",
+    "done": "Listo",
+    "noneSelected": "Sin portada elegida: el listado usa la primera foto por orden.",
     "title": "Portada",
     "hint": "Elige hasta 5 fotos de la biblioteca y ordénalas con los botones. No se suben archivos aquí. Sin selección, el listado usa la primera foto por orden.",
     "photo": "Foto {number}",
@@ -492,6 +495,9 @@
     "confirmReferralsRevoke": "¿Quitar a este colaborador el permiso de crear enlaces de referido? Sus enlaces y reservas ya atribuidas se conservan."
   },
   "panelSections": {
+    "choosePhotos": "Elegir fotos",
+    "photosDone": "Listo",
+    "categoryPhotosInUse": "Se usan las fotos de la categoría.",
     "moveUp": "Subir {section}",
     "moveDown": "Bajar {section}",
     "dragHint": "Arrastra para cambiar el orden; también puedes usar las flechas.",

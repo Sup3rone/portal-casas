@@ -382,6 +382,9 @@
     "explorar": "Explorer les propriétés"
   },
   "coverEditor": {
+    "choose": "Choisir des photos",
+    "done": "Terminé",
+    "noneSelected": "Aucune couverture choisie : la liste utilise la première photo.",
     "title": "Couverture",
     "hint": "Choisissez jusqu'à 5 photos de la photothèque et ordonnez-les avec les boutons. Aucun téléversement ici. Sans sélection, la liste utilise la première photo par ordre.",
     "photo": "Photo {number}",
@@ -493,6 +496,9 @@
     "confirmReferralsRevoke": "Retirer à ce collaborateur l’autorisation de créer des liens de parrainage ? Ses liens et réservations attribuées sont conservés."
   },
   "panelSections": {
+    "choosePhotos": "Choisir des photos",
+    "photosDone": "Terminé",
+    "categoryPhotosInUse": "Les photos de la catégorie sont utilisées.",
     "moveUp": "Monter {section}",
     "moveDown": "Descendre {section}",
     "dragHint": "Faites glisser pour réordonner, ou utilisez les flèches.",

@@ -36,6 +36,10 @@ function SectionForm({ propertyId, name, value, saved, photos, enabled, onDraft,
   const [hero, setHero] = useState(value?.heroMediaId || ''), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
   const selected = photos.find(photo => photo.id === hero);
   const [photoIds, setPhotoIds] = useState<string[]>(value?.photoMediaIds || []);
+  // T-5708: la cuadrícula de fotos queda plegada; se ven solo las elegidas y se despliega para seleccionar.
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const gridId = `${moduleId(propertyId, name)}-photos`;
+  const chosen = photoIds.map(id => photos.find(photo => photo.id === id)).filter((photo): photo is Photo => Boolean(photo));
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
     setBusy(true); setMessage('');
@@ -69,8 +73,17 @@ function SectionForm({ propertyId, name, value, saved, photos, enabled, onDraft,
     {!photos.length && <p className="text-sm text-gray-600 dark:text-gray-300">{t('noPhotos')}</p>}
     <fieldset disabled={busy} className="space-y-3">
       <legend>{t('sectionPhotos')}</legend><p className="text-sm">{t('sectionPhotosHint')}</p>
-      <button type="button" onClick={() => { setPhotoIds([]); onDraft({ photoMediaIds: [] }); }} className={buttonClass}>{t('clearPhotos')}</button>
-      <div className="flex flex-wrap gap-3">{photos.map(photo => <label key={photo.id} className="rounded-lg border p-2 dark:border-gray-700">
+      <div className="flex flex-wrap items-center gap-3">
+        {chosen.length ? chosen.map((photo, index) => <figure key={photo.id} className="relative">
+          <Image src={photo.url} alt={t('photoOrder', { order: photo.order })} width={96} height={64} unoptimized className="h-16 w-24 rounded-lg object-cover" />
+          <figcaption className={styles.photoBadge}>{index + 1}</figcaption>
+        </figure>) : <p className="text-sm text-gray-600 dark:text-gray-300">{t('categoryPhotosInUse')}</p>}
+      </div>
+      {photos.length > 0 && <div className="flex flex-wrap gap-2">
+        <button type="button" aria-expanded={pickerOpen} aria-controls={gridId} onClick={() => setPickerOpen(open => !open)} className={buttonClass}>{t(pickerOpen ? 'photosDone' : 'choosePhotos')}</button>
+        {photoIds.length > 0 && <button type="button" onClick={() => { setPhotoIds([]); onDraft({ photoMediaIds: [] }); }} className={buttonClass}>{t('clearPhotos')}</button>}
+      </div>}
+      <div id={gridId} data-open={pickerOpen} className={`${styles.photoGrid} flex flex-wrap gap-3`}>{photos.map(photo => <label key={photo.id} className="rounded-lg border p-2 dark:border-gray-700">
         <input type="checkbox" value={photo.id} checked={photoIds.includes(photo.id)} disabled={!photoIds.includes(photo.id) && photoIds.length >= 2}
           onChange={event => { const next = event.target.checked ? [...photoIds, photo.id] : photoIds.filter(id => id !== photo.id); setPhotoIds(next); onDraft({ photoMediaIds: next }); }} />
         <Image src={photo.url} alt={t('photoOrder', { order: photo.order })} width={80} height={56} unoptimized className="h-14 w-20 rounded object-cover" />

@@ -33,7 +33,7 @@ async function main() {
     assert.ok(mail.html.includes('&lt;b&gt;Ana&lt;/b&gt; &amp; Co') && !mail.html.includes('<b>Ana'), 'nombre escapado');
     assert.ok(mail.html.includes('&lt;script&gt;') && !mail.html.includes('<script>'), 'mensaje escapado');
     assert.ok(mail.html.includes('ana@example.invalid') && mail.html.includes('5215511112222'));
-    assert.ok(mail.html.includes('/es/admin/mensajes'), 'enlace a las consultas del panel');
+    assert.ok(mail.html.includes('/es/panel/bandeja'), 'enlace a las consultas del panel');
     assert.ok(!/comisi|commission|pt-a|10\.00/i.test(mail.html + mail.subject), 'sin comisión ni atribución interna');
   }
   // Si el dueño es el propio ADMIN, recibe uno solo.

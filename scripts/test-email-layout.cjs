@@ -45,7 +45,7 @@ for (const file of ['apps/web/src/app/[locale]/olvide-password/actions.ts', 'app
   assert.ok(!/max-width: 4[0-9]0px|max-width: 520px/.test(fs.readFileSync(file, 'utf8')), `${file}: sin ancho propio`);
 }
 assert.ok(fs.readFileSync('apps/web/src/app/[locale]/olvide-password/actions.ts', 'utf8').includes("emailButton(resetUrl, 'Cambiar mi contraseña')"));
-assert.ok(fs.readFileSync('apps/web/src/lib/inquiry-notice.ts', 'utf8').includes("emailButton(localizedUrl('es', '/admin/mensajes'), 'Ver la consulta en el panel')"));
+assert.ok(fs.readFileSync('apps/web/src/lib/inquiry-notice.ts', 'utf8').includes("emailButton(localizedUrl('es', '/panel/bandeja'), 'Ver la consulta en el panel')"));
 // Mientras no haya dominio propio los correos pueden caer en spam: cada pantalla que promete un correo lo avisa.
 for (const locale of ['es', 'en', 'fr']) {
   const messages = JSON.parse(fs.readFileSync(`apps/web/messages/${locale}.json`, 'utf8'));

@@ -23,14 +23,12 @@ type Row = {
   referredBy?: string | null;
 };
 
-// T-5704: embedded = dentro del panel (/panel/mensajes): sin <main> propio ni márgenes de página completa.
-export default function MensajesList({ rows, embedded = false }: { rows: Row[]; embedded?: boolean }) {
+export default function MensajesList({ rows }: { rows: Row[] }) {
   const [selected, setSelected] = useState<MessageData | null>(null);
   const referrals = useTranslations("referrals");
 
-  const Wrapper = embedded ? 'section' : 'main';
   return (
-    <Wrapper className={embedded ? undefined : 'mx-auto max-w-4xl px-4 py-10'}>
+    <main className="mx-auto max-w-4xl px-4 py-10">
       <h1 className="mb-8 text-3xl font-bold">Mensajes recibidos ({rows.length})</h1>
 
       {rows.length === 0 && (
@@ -130,27 +128,6 @@ export default function MensajesList({ rows, embedded = false }: { rows: Row[]; 
           }}
         />
       )}
-      {selected && (
-        <MessageModal
-          message={selected}
-          onClose={() => setSelected(null)}
-          onSuccess={() => {
-            setSelected(null);
-            window.location.reload();
-          }}
-          onDelete={async (id) => {
-            const res = await fetch("/api/messages/delete", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ id }),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Error al eliminar");
-            setSelected(null);
-            window.location.reload();
-          }}
-        />
-      )}
-    </Wrapper>
+    </main>
   );
 }

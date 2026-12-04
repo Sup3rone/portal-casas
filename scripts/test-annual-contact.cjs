@@ -9,7 +9,7 @@ const Page = load('apps/web/src/app/[locale]/casas/[slug]/page.tsx').default;
 const Form = load('apps/web/src/components/MessageForm.tsx').default;
 const Provider = load('apps/web/src/components/ReservationDatesProvider.tsx').default;
 const Calendar = load('apps/web/src/components/AvailabilityCalendar.tsx').default;
-const InquiriesPage = load('apps/web/src/app/[locale]/panel/consultas/page.tsx').default;
+const InquiriesPage = load('apps/web/src/app/[locale]/panel/bandeja/page.tsx').default;
 mockModule('next/navigation', { useRouter: () => ({ refresh() {} }), redirect: url => { throw new Error('redirect: ' + url); }, notFound: () => { throw new Error('notFound'); } });
 const MessagesPage = load('apps/web/src/app/[locale]/admin/mensajes/page.tsx').default;
 const { inquiryEstimate } = load('apps/web/src/components/panel/Inquiries.tsx');
@@ -103,7 +103,7 @@ async function main() {
     memory.prepare('UPDATE Property SET whatsapp=?,contactEmail=? WHERE id=?').run('5215512345678', 'host@example.invalid', 'pa');
     setSession({ user: { id: 'a' } });
     const inquiries = await InquiriesPage({ params: Promise.resolve({ locale }) });
-    const row = inquiries.props.children[0].props.rows.find(row => row.id === annualMessage.id);
+    const row = inquiries.props.rows.find(row => row.id === annualMessage.id);
     assert.ok(row); assert.equal(row.isPast, false); assert.equal(inquiryEstimate(row).nights, null);
     const listHtml = render(inquiries);
     assert.ok(listHtml.includes(contact.name)); assert.ok(listHtml.includes(messages.panel.inquiryDatesUnavailable)); assert.ok(!listHtml.includes('Invalid Date'));

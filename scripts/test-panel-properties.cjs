@@ -56,7 +56,7 @@ const day = offset => { const d = new Date(); d.setDate(d.getDate() + offset); r
       const menu = render(await Layout({ params: Promise.resolve({ locale }), children: null }));
       for (const key of ['navGroupProperties', 'navGroupGuests', 'navGroupBusiness']) assert.ok(menu.includes(t[key]), locale + ': grupo ' + key);
       assert.ok(!menu.includes(t.navGroupAdmin));
-      assert.ok(menu.indexOf(`/${locale}/panel/calendario`) < menu.indexOf(`/${locale}/panel/consultas`) && menu.indexOf(`/${locale}/panel/consultas`) < menu.indexOf(`/${locale}/panel/reporte`), locale + ': orden Propiedades → Huéspedes → Negocio');
+      assert.ok(menu.indexOf(`/${locale}/panel/calendario`) < menu.indexOf(`/${locale}/panel/bandeja`) && menu.indexOf(`/${locale}/panel/bandeja`) < menu.indexOf(`/${locale}/panel/reporte`), locale + ': orden Propiedades → Huéspedes → Negocio');
       setSession({ user: { id: 'admin' } });
       assert.ok(render(await Layout({ params: Promise.resolve({ locale }), children: null })).includes(t.navGroupAdmin), locale + ': grupo Administración');
     }

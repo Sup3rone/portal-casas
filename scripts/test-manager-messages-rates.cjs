@@ -16,7 +16,7 @@ const rateForm=(propertyId,id)=>{const form=new FormData();for(const [key,value]
  memory.prepare('UPDATE "SeasonRate" SET name=id,"startDate"=\'2030-10-01\',"endDate"=\'2030-10-03\',"weekdayPrice"=1500,"weekendPrice"=1500,priority=0').run();
  for(const [id,status] of [[null,401],['client',403],['viewer',403]]){
  setSession(id?{user:{id}}:null);await assert.rejects(()=>Messages(),e=>e.status===status);await assert.rejects(()=>Rates({}),e=>e.status===status);
- await assert.rejects(()=>PanelMessages(),e=>e.status===status);await assert.rejects(()=>PanelRates({}),e=>e.status===status);
+ await assert.rejects(()=>PanelRates({}),e=>e.status===status);
  }
  for(const [id,expected] of [['a',['ma']],['admin',['ma','mb']]]){
  setSession({user:{id}});const mt=await Messages();assert.deepEqual(mt.props.rows.map(r=>r.id).sort(),expected);
@@ -27,9 +27,10 @@ const rateForm=(propertyId,id)=>{const form=new FormData();for(const [key,value]
  fs.writeFileSync(path.join(process.env.MANAGER_QA_DIR,'manager-'+view+'.html'),`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="http://localhost:3000/_next/static/chunks/apps_web_src_app_globals_1wvyn-h.css"></head><body><p>QA OFFLINE — COLLABORATOR simulado: pa propia, pb ajena excluida</p>${content}</body></html>`);
  }
  }
- // T-5704: /panel/mensajes y /panel/tarifas: mismas filas y permisos, sin <main> propio; las acciones vuelven a la página de origen.
+ // T-5706: /panel/mensajes redirige a la Bandeja.
+ await assert.rejects(()=>PanelMessages({params:Promise.resolve({locale:'es'})}),e=>e.message==='redirect: /es/panel/bandeja');
+ // T-5704: /panel/tarifas: mismas filas y permisos, sin <main> propio; las acciones vuelven a la página de origen.
  for(const [id,expected] of [['a',['ma']],['admin',['ma','mb']]]){setSession({user:{id}});
-  const pm=await PanelMessages();assert.deepEqual(pm.props.rows.map(r=>r.id).sort(),expected);assert.equal(pm.props.embedded,true);
   const pr=await PanelRates({});assert.equal(pr.type,'section');const html=renderToStaticMarkup(pr);assert.ok(html.includes('value="/panel/tarifas"'));assert.equal(html.includes('rb'),id==='admin');}
  setSession({user:{id:'a'}});
  const bad=rateForm('pa');bad.set('name','');

@@ -38,6 +38,14 @@
     "dark": "Switch to dark mode"
   },
   "panel": {
+    "inboxTitle": "Inbox",
+    "inboxSummary": "Inquiries and messages in one place · {total} total, {unread} unread",
+    "inboxPending": "To confirm",
+    "inboxRegistered": "Registered",
+    "inboxDirect": "Direct",
+    "inboxOpen": "View and confirm dates",
+    "inboxUnreadDot": "Unread",
+    "inboxPast": "Past",
     "cleaningSource": "Cleaning / preparation ({source})",
     "externalBlockSource": "{source} block",
     "heroVideoUploadFailed": "The video could not be uploaded. Try again; your previous configuration is preserved.",

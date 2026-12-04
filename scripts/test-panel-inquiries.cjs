@@ -13,7 +13,7 @@ for(const changed of [{startDate:'2026-02-30'},{startDate:null},{endDate:row.sta
 assert.equal(inquiryEstimate({...row,startDate:'2026-03-07',endDate:'2026-03-10'}).nights,3,'Sin desfase DST');
 let today='2026-10-19';
 mockModule('@/lib/inquiry-validation',{inquiryToday:()=>today});
-const Page=load('apps/web/src/app/[locale]/panel/consultas/page.tsx').default;
+const Page=load('apps/web/src/app/[locale]/panel/bandeja/page.tsx').default;
 memory.prepare('UPDATE "Message" SET "createdAt"=?, "startDate"=?, "endDate"=?').run('2026-10-13 12:00:00','2026-10-17','2026-10-19');
 memory.prepare('INSERT INTO "Media" (id,propertyId,type,url,"order",isCover,coverOrder) VALUES (?,?,?,?,?,?,?)').run('qa-cover','pa','PHOTO','/og-default.jpg',10,1,0);
 memory.prepare('INSERT INTO "SeasonRate" (id,propertyId,name,startDate,endDate,weekdayPrice,weekendPrice,priority) VALUES (?,?,?,?,?,?,?,?)').run('qa-season','pa','QA','2026-10-16','2026-10-17',2000,2000,1);
@@ -38,12 +38,12 @@ memory.prepare('INSERT INTO "SeasonRate" (id,propertyId,name,startDate,endDate,w
     if(process.env.PAST_INQUIRIES_QA_HTML&&locale==='es') fs.writeFileSync(process.env.PAST_INQUIRIES_QA_HTML,`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="http://localhost:3000/_next/static/chunks/apps_web_src_app_globals_1wvyn-h.css"></head><body><main class="mx-auto max-w-4xl px-4 py-10"><p>QA OFFLINE — datos ficticios</p>${grouped}</main></body></html>`);
     // La query real incorpora portada y temporadas sin perder ownership.
     const tree=await Page({params:Promise.resolve({locale})});
-    const data=tree.props.children[0].props.rows;
+    const data=tree.props.rows;
     assert.ok(data.every(item=>item.propertyId==='pa'));
     assert.ok(data.every(item=>item.isPast===false),'Checkout hoy no es pasado');
     today='2026-10-20';
     const nextDay=await Page({params:Promise.resolve({locale})});
-    assert.ok(nextDay.props.children[0].props.rows.every(item=>item.isPast===true),'Checkout anterior a hoy es pasado');
+    assert.ok(nextDay.props.rows.every(item=>item.isPast===true),'Checkout anterior a hoy es pasado');
     today='2026-10-19';
     assert.ok(data.every(item=>'photoUrl' in item && 'seasonalPrice' in item && 'weekdayPrice' in item));
     assert.ok(data.every(item=>item.photoUrl==='/og-default.jpg' && Boolean(item.seasonalPrice)),'Portada y fin inclusivo de temporada respetados');

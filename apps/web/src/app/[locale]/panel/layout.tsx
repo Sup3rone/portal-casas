@@ -1,4 +1,7 @@
 import { getTranslations } from 'next-intl/server';
+import { db, messages, properties } from '@portal/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { managedProperties, type PropertyManager } from '@/lib/property-access';
 import { Link } from '@/i18n/navigation';
 import { panelMember } from '@/lib/panel-server';
 import { privateMetadata } from '@/lib/seo';
@@ -19,6 +22,10 @@ export default async function PanelLayout({ children, params }: { children: Reac
   const report = await getTranslations({ locale, namespace: 'monthlyReport' });
   const vendor = await getTranslations({ locale, namespace: 'vendor' });
   const emails = await getTranslations({ locale, namespace: 'emailLog' });
+  // T-5706: número de consultas sin leer junto a «Bandeja» (solo el colaborador tiene Bandeja en el menú).
+  const unread = manager.role === 'COLLABORATOR' ? Number((await db.select({ n: sql<number>`count(*)` }).from(messages)
+    .innerJoin(properties, eq(messages.propertyId, properties.id))
+    .where(and(eq(messages.read, false), managedProperties(manager as PropertyManager))))[0]?.n ?? 0) : 0;
   // T-5201: la misma lista de enlaces va en el menú de escritorio (md+) y dentro de «Más» de la barra móvil.
   // T-5322: el diseñador solo ve Contenido (ni Vender, ni reservas, ni referidores, ni usuarios).
   const designer = manager.role === 'DESIGNER';
@@ -34,8 +41,8 @@ export default async function PanelLayout({ children, params }: { children: Reac
       <Link href="/panel/tarifas" className={l}>{nav('tarifas')}</Link>
       <Link href="/panel/calendario" className={l}>{nav('calendario')}</Link>
       <p className={g}>{t('navGroupGuests')}</p>
-      <Link href="/panel/consultas" className={l}>{t('messages')}</Link>
-      <Link href="/panel/mensajes" className={l}>{nav('mensajes')}</Link>
+      {/* T-5706: «Mis consultas» y «Mensajes» se unieron en la Bandeja. */}
+      <Link href="/panel/bandeja" className={l}>{t('inboxTitle')}{unread > 0 && <span className="ml-auto rounded-full bg-[#8a4b1f] px-2 text-xs font-bold leading-5 text-white" aria-label={t('unreadCount', { count: unread })}>{unread}</span>}</Link>
       </>}
       {manager.role === 'ADMIN' && <p className={g}>{t('navGroupProperties')}</p>}
       {manager.role === 'ADMIN' && <Link href="/admin/calendario" className={l}>{nav('calendario')}</Link>}
@@ -55,11 +62,11 @@ export default async function PanelLayout({ children, params }: { children: Reac
       {manager.role === 'ADMIN' && <Link href="/panel/correos" className={l}>{emails('navTitle')}</Link>}
   </>;
   // T-5201: en el teléfono, una barra fija con los accesos del vendedor; el resto, en «Más». El ADMIN no tiene
-  // «Consultas» en el panel, así que su tercer acceso es Reservas.
+  // Bandeja en el panel, así que su tercer acceso es Reservas.
   const quick = designer ? [{ href: '/panel/contenido', label: content('title') }] : [
     { href: '/panel/vender', label: vendor('navSell') },
     { href: manager.role === 'ADMIN' ? '/admin/calendario' : '/panel/calendario', label: nav('calendario') },
-    manager.role === 'ADMIN' ? { href: '/panel/reservas', label: t('bookings') } : { href: '/panel/consultas', label: t('messages') },
+    manager.role === 'ADMIN' ? { href: '/panel/reservas', label: t('bookings') } : { href: '/panel/bandeja', label: t('inboxTitle') },
   ];
   const tab = 'flex min-h-14 items-center justify-center px-1 text-center text-sm font-semibold text-green-800 dark:text-green-300';
   // T-5704: en escritorio, menú lateral fijo a la izquierda y contenido a la derecha (lienzo del rediseño).

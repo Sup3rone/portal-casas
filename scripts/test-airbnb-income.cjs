@@ -66,6 +66,17 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
       assert.throws(() => lib.parseAirbnbCsv(bad), lib.AirbnbCsvError, JSON.stringify(bad.slice(0, 40)));
     }
     assert.equal(lib.parseCents('-2384.00'), -238_400);
+    // Revisión de dinero (T-5742): coma decimal, otra moneda, mensualidades y renglones idénticos.
+    assert.equal(lib.parseCents('1,234,567.89'), 123_456_789);
+    for (const bad of ['5530,88', '1,23.00', '12,3456.00']) assert.throws(() => lib.parseCents(bad), lib.AirbnbCsvError, bad);
+    assert.throws(() => lib.parseAirbnbCsv(fixture.replace(',MXN,', ',USD,')), error => error.message === 'airbnbCsvNotMxn');
+    const NL = String.fromCharCode(10);
+    const [head, line] = fixture.split(NL);
+    const installments = lib.parseAirbnbCsv([head, line, line.replace(/^12\/26\/2026/, '01/26/2027').replace('24269.12', '1000.00')].join(NL));
+    assert.equal(new Set(installments.map(row => row.rowKey)).size, 2, 'dos mensualidades del mismo código no se pisan');
+    assert.equal(lib.sumCents(installments), 2_526_912);
+    const twins = lib.parseAirbnbCsv([head, line, line].join(NL));
+    assert.deepEqual(twins.map(row => row.rowKey), ['HMTEST0001|reservation|2026-12-26', 'HMTEST0001|reservation|2026-12-26#2'], 'renglones idénticos no se pierden');
     assert.equal(lib.centsToDecimal(-5), '-0.05');
 
     // ——— 2. Cálculos: neto estimado, estados y meses ———
@@ -100,6 +111,10 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     assert.deepEqual(income.months.map(month => month.month), ['2026-12', '2027-01', '2027-03']);
     assert.equal(income.unmatched, 0);
     assert.equal(build('2026-12-29', new Map()).unmatched, 3, 'sin anuncio asignado, solo la reserva con código queda ligada');
+    // Anuncio sin casa + iCal sin código con las mismas fechas: la reserva del CSV no se vuelve a sumar como estimado.
+    const unlinked = build('2026-12-29', new Map());
+    assert.equal(unlinked.reservations.filter(item => item.status === 'estimated').map(item => item.bookingId).join(), 'bk-future', 'bk2 no se estima: ya viene en el CSV');
+    assert.equal(unlinked.totals.net - unlinked.totals.estimated, 17_087_797);
 
     // ——— 3. Importador y permisos ———
     for (const [id, role, status] of [[null, null, 401], ['admin', 'ADMIN', 403], ['client', 'CLIENT', 403], ['viewer', 'VIEWER', 403]]) {
@@ -107,6 +122,9 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
       assert.equal((await upload(fixture)).status, status, `${id} no importa`);
       assert.equal((await patch({ id: 'x', propertyId: null })).status, status);
     }
+    as(null);
+    const huge = await importRoute.POST(new Request('http://localhost/api/panel/airbnb/import', { method: 'POST', headers: { 'content-length': '999999999' }, body: 'x' }));
+    assert.equal(huge.status, 401, 'sin sesión se rechaza antes de leer el cuerpo');
     assert.equal(count('AirbnbTransaction'), 0);
     memory.prepare('INSERT INTO "Booking" ("id", "propertyId", "startDate", "endDate", "source", "icalFeedId", "icalKind", "confirmationCode") VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run('bk-airbnb', 'pa', '2026-12-23', '2026-12-26', 'ical', 'fa', 'reservation', 'HMTEST0001');
@@ -116,6 +134,7 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     assert.equal(invalid.status, 400);
     assert.deepEqual(await invalid.json(), { error: 'invalidAirbnbCsv', code: 'INVALID_AIRBNB_CSV' });
     assert.equal((await (await upload('x'.repeat(lib.MAX_AIRBNB_CSV_BYTES + 1))).json()).code, 'AIRBNB_CSV_TOO_LARGE');
+    assert.equal((await (await upload(fixture.replace(',MXN,', ',USD,'))).json()).code, 'AIRBNB_CSV_NOT_MXN');
     assert.equal(count('AirbnbImport'), 0, 'un archivo inválido no deja rastro');
 
     const imported = await upload(fixture);
@@ -136,10 +155,10 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     const later = await (await upload(fixture.replace('24269.12', '24000.00'))).json();
     assert.equal(later.status, 'imported');
     assert.equal(count('AirbnbTransaction'), 16, 'misma reserva y tipo → se actualiza');
-    assert.equal(memory.prepare(`SELECT "amount" FROM "AirbnbTransaction" WHERE "rowKey" = 'HMTEST0001|reservation'`).get().amount, '24000.00');
+    assert.equal(memory.prepare(`SELECT "amount" FROM "AirbnbTransaction" WHERE "rowKey" = 'HMTEST0001|reservation|2026-12-26'`).get().amount, '24000.00');
     await upload(fixture); // vuelve al importe real (su archivo ya estaba: no cambia nada)
-    assert.equal(memory.prepare(`SELECT "amount" FROM "AirbnbTransaction" WHERE "rowKey" = 'HMTEST0001|reservation'`).get().amount, '24000.00');
-    memory.prepare(`UPDATE "AirbnbTransaction" SET "amount" = '24269.12' WHERE "rowKey" = 'HMTEST0001|reservation'`).run();
+    assert.equal(memory.prepare(`SELECT "amount" FROM "AirbnbTransaction" WHERE "rowKey" = 'HMTEST0001|reservation|2026-12-26'`).get().amount, '24000.00');
+    memory.prepare(`UPDATE "AirbnbTransaction" SET "amount" = '24269.12' WHERE "rowKey" = 'HMTEST0001|reservation|2026-12-26'`).run();
 
     // Asignar casa: solo una casa propia y solo un anuncio propio.
     const listingId = map[0].id;

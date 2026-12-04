@@ -66,8 +66,11 @@ export function parseCsv(text: string): string[][] {
 
 /** «5,530.88» / «-2384.00» → centavos. Vacío → null. Otro formato → error (no se adivina). */
 export function parseCents(value: string): number | null {
-  const clean = value.trim().replace(/,/g, '');
-  if (!clean) return null;
+  const raw = value.trim();
+  if (!raw) return null;
+  // La coma solo como separador de miles («5,530.88»); «5530,88» (coma decimal) se rechaza, no se multiplica por 100.
+  if (!/^-?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(raw)) throw new AirbnbCsvError('invalidAirbnbCsv');
+  const clean = raw.replace(/,/g, '');
   const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(clean);
   if (!match) throw new AirbnbCsvError('invalidAirbnbCsv');
   const cents = Number(match[2]) * 100 + Number((match[3] ?? '').padEnd(2, '0'));
@@ -102,11 +105,14 @@ export function parseAirbnbCsv(text: string): AirbnbRow[] {
     [key, names.findIndex(name => (aliases as readonly string[]).includes(name))])) as Record<keyof typeof columns, number>;
   if (required.some(key => at[key] < 0)) throw new AirbnbCsvError('invalidAirbnbCsv');
   if (!body.length) throw new AirbnbCsvError('emptyAirbnbCsv');
+  const seen = new Map<string, number>();
   return body.map(cells => {
     const get = (key: keyof typeof columns) => at[key] < 0 ? '' : (cells[at[key]] ?? '').trim();
     const text = (key: keyof typeof columns) => get(key) || null;
     const typeLabel = get('type'), payoutDate = parseUsDate(get('payoutDate')), amount = parseCents(get('amount'));
     if (!typeLabel || !payoutDate || amount == null || !get('currency')) throw new AirbnbCsvError('invalidAirbnbCsv');
+    // Los importes se suman: una sola moneda. El panel trabaja en MXN.
+    if (get('currency').toUpperCase() !== 'MXN') throw new AirbnbCsvError('airbnbCsvNotMxn');
     const kind = kinds.find(([pattern]) => pattern.test(typeLabel))?.[1] ?? 'other';
     const nights = get('nights') ? Number(get('nights')) : null;
     const row: Omit<AirbnbRow, 'rowKey'> = {
@@ -117,13 +123,17 @@ export function parseAirbnbCsv(text: string): AirbnbRow[] {
       amount, serviceFee: parseCents(get('serviceFee')), cleaningFee: parseCents(get('cleaningFee')),
       grossEarnings: parseCents(get('grossEarnings')), airbnbTaxes: parseCents(get('airbnbTaxes')),
     };
-    return { ...row, rowKey: rowKey(row) };
+    // Dos renglones idénticos en clave (p. ej. dos ajustes iguales el mismo día) no se pierden: el 2.º lleva «#2».
+    const base = rowKey(row), repeat = (seen.get(base) ?? 0) + 1;
+    seen.set(base, repeat);
+    return { ...row, rowKey: repeat === 1 ? base : `${base}#${repeat}` };
   });
 }
 
-/** Clave estable: un mismo cobro en un CSV posterior actualiza su renglón en vez de duplicarlo. */
+/** Clave estable: el mismo cobro en un CSV posterior actualiza su renglón en vez de duplicarlo. Lleva la fecha de pago
+ *  porque una estancia larga se paga en mensualidades (varios «Reservación» del mismo código, uno por fecha). */
 export function rowKey(row: Pick<AirbnbRow, 'confirmationCode' | 'kind' | 'typeLabel' | 'payoutDate' | 'amount' | 'listingName'>) {
-  if (row.confirmationCode) return `${row.confirmationCode}|${row.kind === 'other' ? `other:${row.typeLabel}` : row.kind}`;
+  if (row.confirmationCode) return `${row.confirmationCode}|${row.kind === 'other' ? `other:${row.typeLabel}|${row.amount}` : row.kind}|${row.payoutDate}`;
   return `sin-codigo|${row.payoutDate}|${row.typeLabel}|${row.amount}|${row.listingName ?? ''}`;
 }
 
@@ -172,7 +182,7 @@ export function buildIncome({ transactions, bookings, listingProperty, today, ra
   const byCode = new Map(bookings.filter(booking => booking.confirmationCode).map(booking => [booking.confirmationCode!, booking]));
   const groups = new Map<string, StoredTransaction[]>();
   for (const row of transactions) {
-    const key = row.confirmationCode ?? `sin-codigo|${row.payoutDate}|${row.typeLabel}|${row.amount}`;
+    const key = row.confirmationCode ?? `sin-codigo|${row.payoutDate}|${row.typeLabel}|${row.amount}|${row.listingName ?? ''}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   const used = new Set<string>();
@@ -197,9 +207,13 @@ export function buildIncome({ transactions, bookings, listingProperty, today, ra
       net: rows.reduce((total, row) => total + row.amount, 0),
     });
   }
-  // Estimados: reservas de Airbnb (iCal) que siguen por venir o en curso y todavía no están en ningún CSV.
+  // Estimados: reservas de Airbnb (iCal) que siguen por venir o en curso y todavía no están en ningún CSV. Una reserva
+  // del CSV sin ligar (anuncio sin casa, iCal sin código) con las mismas fechas cuenta como la misma: no se estima dos veces.
+  const csvStays = reservations.filter(item => item.startDate && item.endDate);
   for (const booking of bookings) {
     if (used.has(booking.id) || booking.endDate < today) continue;
+    if (csvStays.some(item => item.startDate === booking.startDate && item.endDate === booking.endDate
+      && (!item.propertyId || item.propertyId === booking.propertyId))) continue;
     const rent = decimalToCents(booking.rentAmount), cleaning = decimalToCents(booking.cleaningCost);
     const gross = rent == null && cleaning == null ? null : (rent ?? 0) + (cleaning ?? 0);
     reservations.push({

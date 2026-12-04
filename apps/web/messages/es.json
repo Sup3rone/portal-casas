@@ -216,6 +216,7 @@
     "emptyAirbnbCsv": "Elige el archivo CSV de cobros pendientes de Airbnb.",
     "invalidAirbnbCsv": "Ese archivo no parece el CSV de cobros pendientes de Airbnb. Descárgalo otra vez sin abrirlo en Excel.",
     "airbnbCsvTooLarge": "El archivo pesa más de 1 MB.",
+    "airbnbCsvNotMxn": "El archivo trae importes en una moneda distinta de MXN; el panel solo suma pesos.",
     "navGroupProperties": "Propiedades",
     "navGroupGuests": "Huéspedes",
     "navGroupBusiness": "Negocio",

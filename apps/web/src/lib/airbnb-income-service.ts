@@ -17,8 +17,8 @@ export type ImportResult = { status: 'imported' | 'duplicate'; rows: number; tot
 
 /** Importa el CSV de «Cobros pendientes». El mismo archivo dos veces no hace nada; un CSV posterior actualiza los
  *  renglones que ya existían (misma reserva y tipo) y agrega los nuevos. */
-export async function importAirbnbCsv(file: unknown): Promise<ImportResult> {
-  const owner = await requireReportOwner();
+export async function importAirbnbCsv(file: unknown, owner?: PropertyManager): Promise<ImportResult> {
+  owner ??= await requireReportOwner();
   if (!(file instanceof File) || file.size === 0) throw new PanelValidationError('emptyAirbnbCsv');
   if (file.size > MAX_AIRBNB_CSV_BYTES) throw new PanelValidationError('airbnbCsvTooLarge');
   const text = await file.text();
@@ -37,9 +37,10 @@ export async function importAirbnbCsv(file: unknown): Promise<ImportResult> {
 
   try {
     const money = (cents: number | null) => cents == null ? null : centsToDecimal(cents);
-    // Un renglón por clave (si el archivo repite una, gana la última) y altas por lotes: un año de cobros son cientos.
-    const unique = [...new Map(rows.map(row => [row.rowKey, row])).values()];
-    const updatable = ['importId', 'payoutDate', 'kind', 'typeLabel', 'confirmationCode', 'reservationStatus', 'bookedDate', 'startDate', 'endDate',
+    // Las claves ya son únicas dentro del archivo (parseAirbnbCsv numera las repetidas). Altas por lotes: un año son cientos.
+    // importId no se reescribe al actualizar: si este import falla y se borra, la cascada no se lleva renglones de otros.
+    const unique = rows;
+    const updatable = ['payoutDate', 'kind', 'typeLabel', 'confirmationCode', 'reservationStatus', 'bookedDate', 'startDate', 'endDate',
       'nights', 'guestName', 'listingName', 'currency', 'amount', 'serviceFee', 'cleaningFee', 'grossEarnings', 'airbnbTaxes', 'updatedAt'] as const;
     const now = new Date();
     const set = Object.fromEntries(updatable.map(column => [column, sql.raw(`excluded."${column}"`)]));

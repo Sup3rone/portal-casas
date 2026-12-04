@@ -216,6 +216,7 @@
     "emptyAirbnbCsv": "Choisissez le fichier CSV des versements à venir d’Airbnb.",
     "invalidAirbnbCsv": "Ce fichier ne ressemble pas au CSV des versements à venir d’Airbnb. Téléchargez-le à nouveau sans l’ouvrir dans Excel.",
     "airbnbCsvTooLarge": "Le fichier dépasse 1 Mo.",
+    "airbnbCsvNotMxn": "Le fichier contient des montants dans une autre devise que le MXN ; le panneau n’additionne que des pesos.",
     "navGroupProperties": "Propriétés",
     "navGroupGuests": "Voyageurs",
     "navGroupBusiness": "Activité",

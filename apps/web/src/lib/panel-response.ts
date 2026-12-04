@@ -10,7 +10,7 @@ export function panelError(error: unknown) {
   if (error instanceof PanelValidationError && error.message === 'invalidContactEmail') return NextResponse.json({ error: 'invalidContactEmail', code: 'INVALID_CONTACT_EMAIL' }, { status: 400 });
   if (error instanceof PanelValidationError && ['invalidHeroVideo', 'invalidSectionTitles'].includes(error.message)) return NextResponse.json({ error: error.message, code: error.message === 'invalidHeroVideo' ? 'INVALID_HERO_VIDEO' : 'INVALID_SECTION_TITLES' }, { status: 400 });
   // T-5742: CSV de Airbnb vacío, con otro formato o demasiado grande.
-  const airbnb: Record<string, string> = { emptyAirbnbCsv: 'EMPTY_AIRBNB_CSV', invalidAirbnbCsv: 'INVALID_AIRBNB_CSV', airbnbCsvTooLarge: 'AIRBNB_CSV_TOO_LARGE' };
+  const airbnb: Record<string, string> = { emptyAirbnbCsv: 'EMPTY_AIRBNB_CSV', invalidAirbnbCsv: 'INVALID_AIRBNB_CSV', airbnbCsvTooLarge: 'AIRBNB_CSV_TOO_LARGE', airbnbCsvNotMxn: 'AIRBNB_CSV_NOT_MXN' };
   if (error instanceof PanelValidationError && Object.hasOwn(airbnb, error.message)) return NextResponse.json({ error: error.message, code: airbnb[error.message] }, { status: 400 });
   const denied = accessFailure(error);
   if (denied) return NextResponse.json({ error: denied.message, code: denied.code }, { status: denied.status });

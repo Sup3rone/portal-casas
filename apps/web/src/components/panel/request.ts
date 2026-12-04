@@ -17,7 +17,7 @@ const codes: Record<string, string> = {
   INVALID_ATTACHMENT_TYPE: 'invalidAttachmentType', INVALID_ATTACHMENT_SIZE: 'invalidAttachmentSize',
   INVALID_ATTACHMENT_REQUEST: 'invalidUploadRequest', ATTACHMENTS_DISABLED: 'attachmentsDisabled',
   // T-5742: importador del CSV de Airbnb.
-  EMPTY_AIRBNB_CSV: 'emptyAirbnbCsv', INVALID_AIRBNB_CSV: 'invalidAirbnbCsv', AIRBNB_CSV_TOO_LARGE: 'airbnbCsvTooLarge',
+  EMPTY_AIRBNB_CSV: 'emptyAirbnbCsv', INVALID_AIRBNB_CSV: 'invalidAirbnbCsv', AIRBNB_CSV_TOO_LARGE: 'airbnbCsvTooLarge', AIRBNB_CSV_NOT_MXN: 'airbnbCsvNotMxn',
 };
 /** T-5072: mensaje tras guardar según lo que pasó con la traducción automática (campo translation de la respuesta). */
 export function savedKey(result: unknown) {

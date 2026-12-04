@@ -216,6 +216,7 @@
     "emptyAirbnbCsv": "Choose the Airbnb pending payouts CSV file.",
     "invalidAirbnbCsv": "That file does not look like the Airbnb pending payouts CSV. Download it again without opening it in Excel.",
     "airbnbCsvTooLarge": "The file is larger than 1 MB.",
+    "airbnbCsvNotMxn": "The file has amounts in a currency other than MXN; the panel only adds up pesos.",
     "navGroupProperties": "Properties",
     "navGroupGuests": "Guests",
     "navGroupBusiness": "Business",

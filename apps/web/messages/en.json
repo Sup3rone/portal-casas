@@ -480,6 +480,9 @@
     "confirmReferralsRevoke": "Remove this collaborator’s permission to create referral links? Their links and attributed bookings are kept."
   },
   "panelSections": {
+    "choosePhotos": "Choose photos",
+    "photosDone": "Done",
+    "categoryPhotosInUse": "The category photos are used.",
     "moveUp": "Move {section} up",
     "moveDown": "Move {section} down",
     "dragHint": "Drag to reorder, or use the arrow buttons.",

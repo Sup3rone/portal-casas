@@ -481,6 +481,9 @@
     "confirmReferralsRevoke": "Retirer à ce collaborateur l’autorisation de créer des liens de parrainage ? Ses liens et réservations attribuées sont conservés."
   },
   "panelSections": {
+    "choosePhotos": "Choisir des photos",
+    "photosDone": "Terminé",
+    "categoryPhotosInUse": "Les photos de la catégorie sont utilisées.",
     "moveUp": "Monter {section}",
     "moveDown": "Descendre {section}",
     "dragHint": "Faites glisser pour réordonner, ou utilisez les flèches.",

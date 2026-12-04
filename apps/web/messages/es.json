@@ -480,6 +480,9 @@
     "confirmReferralsRevoke": "¿Quitar a este colaborador el permiso de crear enlaces de referido? Sus enlaces y reservas ya atribuidas se conservan."
   },
   "panelSections": {
+    "choosePhotos": "Elegir fotos",
+    "photosDone": "Listo",
+    "categoryPhotosInUse": "Se usan las fotos de la categoría.",
     "moveUp": "Subir {section}",
     "moveDown": "Bajar {section}",
     "dragHint": "Arrastra para cambiar el orden; también puedes usar las flechas.",

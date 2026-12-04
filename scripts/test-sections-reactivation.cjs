@@ -36,9 +36,16 @@ async function scenario(name){
   }
   const saved=name+' guardado',draft=name+' borrador';
   let form=expanded(saved);assert.equal(calls.length,0,'Montaje no guarda');
+  // T-5708: fotos plegadas; «Elegir fotos» despliega la cuadrícula y la elegida se ve con el bloque cerrado.
+  const grid=nodes(form).find(node=>String(node.props.id||'').endsWith('-photos'));assert.equal(grid.props['data-open'],false,'Fotos plegadas al abrir el bloque');
+  assert.ok(!nodes(form).some(node=>node.type==='figure'),'Sin fotos elegidas: no hay miniaturas');
+  nodes(form).find(node=>node.type==='button'&&node.props['aria-controls']===grid.props.id).props.onClick();await settle();
+  assert.equal(nodes(card()).find(node=>node.props.id===grid.props.id).props['data-open'],true,'Elegir fotos despliega');
+  form=card();
   nodes(form).find(node=>node.props.name==='descriptionEs').props.onChange({target:{value:draft}});
   nodes(form).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}});
   assert.equal(calls.length,0,'Editar borrador no guarda implícitamente');
+  await settle();assert.equal(nodes(card()).filter(node=>node.type==='figure').length,1,'La foto elegida se ve en el bloque');
   toggle();await settle();assert.equal(card(),null,'Apagada fuera de la lista');
   toggle();await settle();form=expanded(draft);
   assert.ok(nodes(form).find(node=>node.type==='input'&&node.props.type==='checkbox').props.checked,'Foto del borrador conservada');

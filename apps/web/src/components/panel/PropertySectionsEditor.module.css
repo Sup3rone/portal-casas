@@ -81,3 +81,7 @@
   :global(body:has(#panel-side-slot)) .layout > .rail { display: none; }
   :global(body:has(#panel-side-slot)) .module { scroll-margin-top: 2rem; }
 }
+
+/* T-5708: fotos de cada bloque plegadas hasta pulsar «Elegir fotos». */
+.photoGrid:not([data-open="true"]) { display: none; }
+.photoBadge { position: absolute; top: .25rem; left: .25rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--panel-selected, #2b2722); color: var(--panel-on-selected, #fff); font-size: .75rem; font-weight: 700; }

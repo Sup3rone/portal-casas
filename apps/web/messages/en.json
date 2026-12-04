@@ -526,7 +526,21 @@
     "unknownGuest": "guest without a recorded name",
     "free": "Available",
     "empty": "No properties",
-    "bookingDetail": "View booking and breakdown"
+    "bookingDetail": "View booking and breakdown",
+    "property": "Property",
+    "occupiedNights": "{count} of {total} nights booked",
+    "legendMore": "Show {count} more types",
+    "legendLess": "Show fewer types",
+    "barCleaning": "Cleaning",
+    "barBlock": "Blocked, no guest",
+    "barHost": "Block",
+    "barExternal": "External",
+    "syncFailed": "Could not sync {source} for {property}.",
+    "syncEmpty": "The {source} calendar for {property} came back empty; its dates were kept.",
+    "syncStale": "The dates shown may be out of date.",
+    "lastSynced": "Last successful sync: {date}.",
+    "retry": "Retry",
+    "otherFeed": "external calendar"
   },
   "photoUpload": {
     "queueProgress": "File {current} of {total}: {name}",

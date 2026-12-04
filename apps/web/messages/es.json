@@ -526,7 +526,21 @@
     "unknownGuest": "huésped sin nombre registrado",
     "free": "Libre",
     "empty": "No hay propiedades",
-    "bookingDetail": "Ver reserva y desglose"
+    "bookingDetail": "Ver reserva y desglose",
+    "property": "Propiedad",
+    "occupiedNights": "{count} de {total} noches ocupadas",
+    "legendMore": "Ver otros {count} tipos",
+    "legendLess": "Ver menos tipos",
+    "barCleaning": "Limpieza",
+    "barBlock": "Bloqueado sin huésped",
+    "barHost": "Bloqueo",
+    "barExternal": "Externo",
+    "syncFailed": "No se pudo sincronizar {source} de {property}.",
+    "syncEmpty": "El calendario de {source} de {property} llegó vacío; se conservaron sus fechas.",
+    "syncStale": "Las fechas mostradas pueden estar desactualizadas.",
+    "lastSynced": "Última sincronización correcta: {date}.",
+    "retry": "Reintentar",
+    "otherFeed": "calendario externo"
   },
   "photoUpload": {
     "queueProgress": "Archivo {current} de {total}: {name}",

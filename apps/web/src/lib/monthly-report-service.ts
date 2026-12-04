@@ -2,8 +2,8 @@ import 'server-only';
 // T-4739: reporte mensual del COLABORADOR (sus propiedades). El ADMIN administra funcionalidades y no usa
 // este reporte: página, descarga, destinatarios y envío manual responden 404/403 a cualquier rol ≠ COLLABORATOR.
 // Datos personales: del huésped solo el nombre (sin correo ni teléfono), igual en pantalla, Excel y correo.
-import { db, bookings, partners, properties, reportDeliveries, users } from '@portal/db';
-import { and, desc, eq, gt, isNotNull, lt, sql } from 'drizzle-orm';
+import { db, bookings, icalFeeds, partners, properties, reportDeliveries, users } from '@portal/db';
+import { and, desc, eq, gt, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { AccessError, managedResource, requirePropertyManager, type PropertyManager } from './property-access';
@@ -14,6 +14,9 @@ import { buildMonthlyReport, isMonth, monthRange, type MonthlyReport, type Repor
 import { buildXlsx, type Row } from './xlsx';
 import { buildPdf } from './pdf';
 import { formatMoney } from './booking-breakdown';
+import { centsToDecimal } from './airbnb-income';
+import { loadAirbnbMonth, type AirbnbMonthReport } from './airbnb-income-service';
+import { inquiryToday } from './inquiry-validation';
 import { expenseReportFilename, expenseReportPdf, expenseReportPdfFilename, expenseReportXlsx, loadExpenseReport } from './expense-report-service';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,8 +35,14 @@ export async function reportPage() {
 const title = (row: { titleEs: string | null; titleEn: string | null; titleFr: string | null; slug: string }, locale: string) =>
   (locale === 'en' ? row.titleEn : locale === 'fr' ? row.titleFr : row.titleEs) || row.slug;
 
-/** Reservas (no bloqueos) de las propiedades del colaborador que tocan el mes; filtro opcional por referidor. */
-export async function loadMonthlyReport(manager: PropertyManager, month: string, partnerId: string | null, locale = 'es'): Promise<MonthlyReport> {
+// T-5742: las reservas de Airbnb (código de confirmación del iCal o calendario de Airbnb) van aparte, en la sección
+// «Airbnb» con los importes de su CSV; la tabla principal queda solo con las reservas de la página.
+const notAirbnb = () => and(isNull(bookings.confirmationCode), or(isNull(bookings.icalFeedId), ne(icalFeeds.source, 'airbnb')));
+export type MonthlyReportWithAirbnb = MonthlyReport & { airbnb: AirbnbMonthReport | null };
+
+/** Reservas (no bloqueos) de las propiedades del colaborador que tocan el mes; filtro opcional por referidor.
+ *  T-5742: + sección Airbnb por mes de pago (no aplica al filtrar por referidor). */
+export async function loadMonthlyReport(manager: PropertyManager, month: string, partnerId: string | null, locale = 'es'): Promise<MonthlyReportWithAirbnb> {
   const { start, end } = monthRange(month);
   const rows = await db.select({
     id: bookings.id, propertyId: bookings.propertyId, startDate: bookings.startDate, endDate: bookings.endDate,
@@ -42,7 +51,8 @@ export async function loadMonthlyReport(manager: PropertyManager, month: string,
     slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr,
   }).from(bookings).innerJoin(properties, eq(properties.id, bookings.propertyId))
     .leftJoin(users, eq(users.id, bookings.guestUserId)).leftJoin(partners, eq(partners.id, bookings.referredByPartnerId))
-    .where(and(stayOnly(), managedResource(bookings.propertyId, manager),
+    .leftJoin(icalFeeds, eq(icalFeeds.id, bookings.icalFeedId))
+    .where(and(stayOnly(), notAirbnb(), managedResource(bookings.propertyId, manager),
       lt(bookings.startDate, end), gt(bookings.endDate, start),
       partnerId ? eq(bookings.referredByPartnerId, partnerId) : undefined));
   // T-5677: limpiezas/preparación deducidas del iCal en el mes (no aplican al filtrar por referidor).
@@ -53,7 +63,8 @@ export async function loadMonthlyReport(manager: PropertyManager, month: string,
     .where(and(eq(bookings.icalKind, 'cleaning'), managedResource(bookings.propertyId, manager), lt(bookings.startDate, end), gt(bookings.endDate, start)));
   const named = <T extends { slug: string; titleEs: string | null; titleEn: string | null; titleFr: string | null }>({ slug, titleEs, titleEn, titleFr, ...row }: T) =>
     ({ ...row, propertyTitle: title({ slug, titleEs, titleEn, titleFr }, locale) });
-  return buildMonthlyReport(month, rows.map((row): ReportBooking => named(row) as ReportBooking), cleaning.map(row => named(row) as ReportCleaning));
+  const report = buildMonthlyReport(month, rows.map((row): ReportBooking => named(row) as ReportBooking), cleaning.map(row => named(row) as ReportCleaning));
+  return { ...report, airbnb: partnerId ? null : await loadAirbnbMonth(manager, month, inquiryToday(), locale) };
 }
 
 /** Colaboradores referidores presentes en las reservas del dueño (para el filtro). */
@@ -65,7 +76,7 @@ export async function reportPartnerOptions(manager: PropertyManager) {
 }
 
 /** Filas del Excel (mismo contenido que la tabla del panel). Fechas ISO 'YYYY-MM-DD': sin ambigüedad ni zona. */
-export async function reportSheet(report: MonthlyReport, locale: string) {
+export async function reportSheet(report: MonthlyReportWithAirbnb, locale: string) {
   const t = await getTranslations({ locale, namespace: 'monthlyReport' });
   const money = (value: string | null) => value == null ? null : { number: value };
   const header: Row = { bold: true, header: true, cells: [t('property'), t('checkIn'), t('checkOut'), t('nights'), t('crossing'), t('guest'), t('referredBy'),
@@ -88,14 +99,34 @@ export async function reportSheet(report: MonthlyReport, locale: string) {
   }
   rows.push({ bold: true, cells: [t('grandTotal', { count: report.totals.bookings }), '', '', '', '', '', '', money(report.totals.rentAmount),
     money(report.totals.cleaningCost), money(report.totals.taxes), money(report.totals.total), null, money(report.totals.commission)] });
+  if (report.airbnb?.lines.length) rows.push(...await airbnbSheetRows(report.airbnb, locale));
+  return rows;
+}
+/** T-5742: sección «Airbnb» bajo el total de la página, con sus propias columnas y total (no se suma al de arriba). */
+async function airbnbSheetRows(airbnb: AirbnbMonthReport, locale: string): Promise<Row[]> {
+  const a = await getTranslations({ locale, namespace: 'airbnbIncome' });
+  const cents = (value: number | null) => value == null ? null : { number: centsToDecimal(value) };
+  const rows: Row[] = [{ cells: [] }, { bold: true, cells: [a('reportSection')] },
+    { bold: true, header: true, cells: [a('reportColumns.property'), a('reportColumns.checkIn'), a('reportColumns.checkOut'), a('reportColumns.payout'),
+      a('reportColumns.status'), a('columns.guest'), a('reportColumns.code'), a('columns.gross'), a('columns.serviceFee'), a('columns.hostTax'),
+      a('columns.withholdings'), a('columns.net'), ''] }];
+  for (const line of airbnb.lines) {
+    const estimated = line.status === 'estimated';
+    rows.push({ cells: [line.propertyTitle ?? a('unassigned'), line.startDate ?? '', line.endDate ?? '', line.payoutDate, a(`status.${line.status}`),
+      line.guestName ?? '', line.confirmationCode ?? '', cents(line.gross), cents(line.serviceFee == null ? null : -line.serviceFee),
+      estimated ? null : cents(line.hostTax), estimated ? null : cents(line.withholdings), cents(line.net), null] });
+  }
+  rows.push({ bold: true, cells: [a('reportTotal', { count: airbnb.totals.count }), '', '', '', '', '', '', cents(airbnb.totals.gross), cents(-airbnb.totals.serviceFee),
+    cents(airbnb.totals.hostTax), cents(airbnb.totals.withholdings), cents(airbnb.totals.net), null] });
+  if (airbnb.totals.estimated) rows.push({ cells: [a('reportEstimated'), '', '', '', '', '', '', null, null, null, null, cents(airbnb.totals.estimated), null] });
   return rows;
 }
 const REPORT_WIDTHS = [32, 12, 12, 9, 34, 24, 22, 14, 12, 12, 14, 10, 14];
-export async function reportXlsx(report: MonthlyReport, locale: string) {
+export async function reportXlsx(report: MonthlyReportWithAirbnb, locale: string) {
   return buildXlsx(`${report.month}`, await reportSheet(report, locale), REPORT_WIDTHS);
 }
 /** T-5417: las MISMAS filas que el Excel, con el título del reporte arriba (la hoja de Excel no lo lleva). */
-export async function reportPdf(report: MonthlyReport, locale: string) {
+export async function reportPdf(report: MonthlyReportWithAirbnb, locale: string) {
   const t = await getTranslations({ locale, namespace: 'monthlyReport' });
   const title = t('emailSubject', { month: report.month });
   return buildPdf(title, [{ bold: true, cells: [title] }, { cells: [] }, ...await reportSheet(report, locale)], REPORT_WIDTHS, { locale });
@@ -177,6 +208,9 @@ export async function deliverMonthlyReport(owner: { id: string; name: string | n
       html: `<div style="font-family:sans-serif;max-width:520px"><p>${html(t('emailIntro', { month, name: owner.name ?? '' }))}</p>`
         + `<p>${html(t('emailTotals', { count: bookingCount, total: formatMoney(report.totals.total, locale), commission: formatMoney(report.totals.commission, locale) }))}</p>`
         + expenseLine
+        // T-5742: Airbnb aparte de las reservas de la página.
+        + (report.airbnb?.lines.length ? `<p>${html((await getTranslations({ locale, namespace: 'airbnbIncome' }))('reportEmailLine', {
+          count: report.airbnb.totals.count, net: formatMoney(centsToDecimal(report.airbnb.totals.net), locale) }))}</p>` : '')
         + `<p style="color:#666;font-size:13px">${html(t('emailFooter'))}</p></div>`,
       attachments,
     });

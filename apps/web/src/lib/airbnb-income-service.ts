@@ -4,21 +4,27 @@ import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { db, airbnbImports, airbnbListingMaps, airbnbTransactions, bookings, icalFeeds, properties } from '@portal/db';
 import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
-import { managedProperties, type PropertyManager } from './property-access';
-import { requireReportOwner } from './monthly-report-service';
+import { AccessError, managedProperties, requirePropertyManager, type PropertyManager } from './property-access';
 import { stayOnly } from './booking-details';
 import { objectBody, PanelValidationError } from './panel-validation';
 import {
-  AirbnbCsvError, buildIncome, centsToDecimal, decimalToCents, MAX_AIRBNB_CSV_BYTES, parseAirbnbCsv, sumCents,
+  airbnbMonth, AirbnbCsvError, buildIncome, DEFAULT_RATES, centsToDecimal, decimalToCents, MAX_AIRBNB_CSV_BYTES, parseAirbnbCsv, sumCents,
   type AirbnbRates, type KnownBooking, type StoredTransaction,
 } from './airbnb-income';
+
+// Igual que requireReportOwner del reporte mensual (sin importarlo: ese servicio importa este y se haría un ciclo).
+export async function requireIncomeOwner() {
+  const manager = await requirePropertyManager();
+  if (manager.role !== 'COLLABORATOR') throw new AccessError(403);
+  return manager;
+}
 
 export type ImportResult = { status: 'imported' | 'duplicate'; rows: number; total: string; listings: number };
 
 /** Importa el CSV de «Cobros pendientes». El mismo archivo dos veces no hace nada; un CSV posterior actualiza los
  *  renglones que ya existían (misma reserva y tipo) y agrega los nuevos. */
 export async function importAirbnbCsv(file: unknown, owner?: PropertyManager): Promise<ImportResult> {
-  owner ??= await requireReportOwner();
+  owner ??= await requireIncomeOwner();
   if (!(file instanceof File) || file.size === 0) throw new PanelValidationError('emptyAirbnbCsv');
   if (file.size > MAX_AIRBNB_CSV_BYTES) throw new PanelValidationError('airbnbCsvTooLarge');
   const text = await file.text();
@@ -82,7 +88,7 @@ async function autoAssignListings(owner: PropertyManager) {
 
 /** El dueño asigna (o quita) la casa de un anuncio. Solo una casa suya. */
 export async function setListingProperty(body: unknown) {
-  const owner = await requireReportOwner();
+  const owner = await requireIncomeOwner();
   const input = objectBody(body);
   const id = typeof input.id === 'string' ? input.id : '';
   const propertyId = input.propertyId === null || input.propertyId === '' ? null : typeof input.propertyId === 'string' ? input.propertyId : undefined;
@@ -101,7 +107,7 @@ const title = (row: { titleEs: string | null; titleEn: string | null; titleFr: s
   (locale === 'en' ? row.titleEn : locale === 'fr' ? row.titleFr : row.titleEs) || row.slug;
 
 /** Datos de la página: ingresos por reserva y mes, anuncios con su casa, casas del dueño e importaciones. */
-export async function loadAirbnbIncome(owner: PropertyManager, today: string, rates: AirbnbRates, locale: string) {
+export async function loadAirbnbIncome(owner: PropertyManager, today: string, rates: AirbnbRates, locale: string, estimateFrom = today) {
   const [transactions, listings, ownProperties, imports, known] = await Promise.all([
     db.select({
       payoutDate: airbnbTransactions.payoutDate, kind: airbnbTransactions.kind, typeLabel: airbnbTransactions.typeLabel,
@@ -129,7 +135,7 @@ export async function loadAirbnbIncome(owner: PropertyManager, today: string, ra
     grossEarnings: decimalToCents(row.grossEarnings), airbnbTaxes: decimalToCents(row.airbnbTaxes),
   }));
   const income = buildIncome({
-    transactions: stored, bookings: known as KnownBooking[], today, rates,
+    transactions: stored, bookings: known as KnownBooking[], today, rates, estimateFrom,
     listingProperty: new Map(listings.map(listing => [listing.listingName, listing.propertyId])),
   });
   const propertyTitles = new Map(ownProperties.map(property => [property.id, title(property, locale)]));
@@ -139,3 +145,11 @@ export async function loadAirbnbIncome(owner: PropertyManager, today: string, ra
     propertyTitles,
   };
 }
+
+/** T-5742: sección «Airbnb» del reporte mensual del dueño — por mes de pago, con las tasas por omisión para estimados. */
+export async function loadAirbnbMonth(owner: PropertyManager, month: string, today: string, locale: string) {
+  const { income, propertyTitles } = await loadAirbnbIncome(owner, today, DEFAULT_RATES, locale, `${month}-01`);
+  const section = airbnbMonth(income, month);
+  return { ...section, lines: section.lines.map(line => ({ ...line, propertyTitle: (line.propertyId && propertyTitles.get(line.propertyId)) || line.listingName || null })) };
+}
+export type AirbnbMonthReport = Awaited<ReturnType<typeof loadAirbnbMonth>>;

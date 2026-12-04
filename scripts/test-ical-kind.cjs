@@ -114,7 +114,9 @@ const reservedDesc = code => `Reservation URL: https://www.airbnb.com/hosting/re
     const feb = await report.loadMonthlyReport(ADMIN, '2027-02', null);
     const groupB = feb.groups.find(g => g.propertyId === 'pb');
     assert.deepEqual(groupB.cleaning.map(c => [c.startDate, c.endDate, c.nightsThisMonth]), [['2027-02-04', '2027-02-05', 1], ['2027-02-10', '2027-02-11', 1]]);
-    assert.equal(groupB.cleaningNights, 2); assert.equal(groupB.totals.bookings, 1, 'La limpieza no suma reservas ni importes');
+    // T-5742: la reserva de Airbnb ya no cuenta en la tabla de la página; va en la sección «Airbnb» (sin CSV → estimado).
+    assert.equal(groupB.cleaningNights, 2); assert.equal(groupB.totals.bookings, 0, 'La limpieza no suma reservas ni importes');
+    assert.deepEqual(feb.airbnb.lines.map(line => [line.confirmationCode, line.status, line.payoutDate]), [['HMCC11DD22', 'estimated', '2027-02-10']]);
     assert.equal(feb.cleaningNights >= 2, true);
     const sheet = await report.reportSheet(feb, 'es');
     const esReport = JSON.parse(fs.readFileSync('apps/web/messages/es.json', 'utf8')).monthlyReport;

@@ -1464,6 +1464,12 @@
       "vatWithholding": "VAT withheld (%)",
       "isrWithholding": "Income tax withheld (%)"
     },
-    "ratesApply": "Recalculate"
+    "ratesApply": "Recalculate",
+    "reportSection": "Airbnb · by payout month",
+    "reportColumns": {"property": "Property", "checkIn": "Check-in", "checkOut": "Check-out", "payout": "Payout date", "status": "Status", "code": "Code"},
+    "reportTotal": "Airbnb total ({count, plural, one {# booking} other {# bookings}})",
+    "reportEstimated": "Estimated (calendar bookings without a CSV; not added to the total)",
+    "reportNote": "Separate from the website bookings: not added to their total and no referrer commission. Amounts in MXN.",
+    "reportEmailLine": "Airbnb (separate): {count, plural, one {# booking} other {# bookings}} paid out this month, net {net}."
   }
 }

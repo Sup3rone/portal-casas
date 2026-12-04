@@ -11,6 +11,7 @@ import { inputClass, buttonClass } from '@/components/panel/request';
 import { ReportRecipientsForm, SendReportButton } from '@/components/panel/MonthlyReportControls';
 import { loadExpenseReport } from '@/lib/expense-report-service';
 import { Link } from '@/i18n/navigation';
+import { centsToDecimal } from '@/lib/airbnb-income';
 
 // T-5707: presentación según el lienzo del rediseño (tarjetas, una sola descarga Excel/PDF, cifras alineadas y la moneda
 // una vez por tabla). Mismos datos, filtros, enlaces y permisos.
@@ -41,6 +42,8 @@ export default async function MonthlyReportPage({ params, searchParams }: {
     loadMonthlyReport(manager, month, partner, locale), getReportEmails(manager.id), listDeliveries(manager.id),
     loadExpenseReport(manager, month, locale)]); // T-5248 (fase 3): gastos y mantenimientos del mismo mes
   const e = await getTranslations({ locale, namespace: 'expenseReport' });
+  const a = await getTranslations({ locale, namespace: 'airbnbIncome' }); // T-5742
+  const cents = (value: number | null) => value == null ? '—' : cell(centsToDecimal(value));
   const expensesDownload = `/api/panel/reports/expenses?${new URLSearchParams({ month, locale })}`;
   const expensesPdf = `${expensesDownload}&format=pdf`; // T-5417
   const money = (value: string | null) => formatMoney(value, locale);
@@ -113,6 +116,39 @@ export default async function MonthlyReportPage({ params, searchParams }: {
       </table></div>
       <p className="text-sm text-gray-600 dark:text-gray-300">{t('amountsNote')}</p>
     </section>)}
+
+    {/* T-5742: Airbnb aparte de las reservas de la página, por mes de pago (importes del CSV de cobros). */}
+    {report.airbnb && report.airbnb.lines.length > 0 && <section data-airbnb-report="" className={`${card} space-y-2`}>
+      <h2 className="text-xl font-semibold">{a('reportSection')}</h2>
+      <div className="overflow-x-auto"><table className="w-full min-w-[56rem] text-left text-sm">
+        <thead><tr className="text-gray-600 dark:text-gray-300">
+          {(['stay', 'guest', 'payout', 'gross', 'serviceFee', 'hostTax', 'withholdings', 'net'] as const).map(key =>
+            <th key={key} scope="col" className={`p-2 align-bottom ${['stay', 'guest', 'payout'].includes(key) ? '' : 'text-right'}`}>{a(`columns.${key}`)}</th>)}
+        </tr></thead>
+        <tbody>
+          {report.airbnb.lines.map(line => <tr key={line.key} data-airbnb-status={line.status} className="border-t align-top dark:border-gray-700">
+            <td className="p-2"><span className="block whitespace-nowrap">{line.startDate ? day(line.startDate) : '—'} – {line.endDate ? day(line.endDate) : '—'}</span>
+              <span className="block break-words text-xs text-gray-600 dark:text-gray-300">{line.propertyTitle ?? a('unassigned')}{line.confirmationCode ? ` · ${line.confirmationCode}` : ''}</span></td>
+            <td className="p-2 break-words">{line.guestName ?? '—'}</td>
+            <td className="p-2 whitespace-nowrap">{day(line.payoutDate)}<span className="mt-1 block w-fit rounded bg-rose-100 px-1 text-xs text-rose-900 dark:bg-rose-900/50 dark:text-rose-100">Airbnb · {a(`status.${line.status}`)}</span></td>
+            <td className={num}>{cents(line.gross)}</td>
+            <td className={num}>{line.serviceFee == null ? '—' : cents(-line.serviceFee)}</td>
+            <td className={num}>{line.status === 'estimated' ? '—' : cents(line.hostTax)}</td>
+            <td className={num}>{line.status === 'estimated' ? '—' : cents(line.withholdings)}</td>
+            <td className={num}>{cents(line.net)}</td>
+          </tr>)}
+          <tr className="border-t font-semibold dark:border-gray-700">
+            <td className="p-2" colSpan={3}>{a('reportTotal', { count: report.airbnb.totals.count })}</td>
+            <td className={num}>{cents(report.airbnb.totals.gross)}</td><td className={num}>{cents(-report.airbnb.totals.serviceFee)}</td>
+            <td className={num}>{cents(report.airbnb.totals.hostTax)}</td><td className={num}>{cents(report.airbnb.totals.withholdings)}</td>
+            <td className={num} data-testid="airbnb-net">{cents(report.airbnb.totals.net)}</td>
+          </tr>
+          {report.airbnb.totals.estimated !== 0 && <tr className="text-gray-600 dark:text-gray-300">
+            <td className="p-2" colSpan={7}>{a('reportEstimated')}</td><td className={num}>{cents(report.airbnb.totals.estimated)}</td></tr>}
+        </tbody>
+      </table></div>
+      <p className="text-sm text-gray-600 dark:text-gray-300">{a('reportNote')} <Link href="/panel/ingresos" className="font-semibold text-[#2b2722] underline dark:text-gray-100">{a('navTitle')}</Link></p>
+    </section>}
 
     {/* T-5248 (fase 3): gastos y mantenimientos del mes, por casa, con su Excel. */}
     <section data-expense-report="" className={`${card} space-y-4`}>

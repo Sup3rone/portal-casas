@@ -5,17 +5,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { load, memory, portal, req, setSession, setLocale } = require('./test-property-access.cjs');
-const { getTableConfig } = req('drizzle-orm/pg-core');
-
-for (const name of ['airbnbImports', 'airbnbListingMaps', 'airbnbTransactions']) {
-  const config = getTableConfig(portal[name]);
-  memory.exec(`CREATE TABLE "${config.name}" (${config.columns.map(column =>
-    `"${column.name}" ${/integer/.test(column.getSQLType()) ? 'REAL' : 'TEXT'}${column.primary ? ' PRIMARY KEY' : ''}`).join(', ')})`);
-}
-memory.exec('CREATE UNIQUE INDEX "AirbnbImport_owner_hash_unique" ON "AirbnbImport" ("ownerId", "contentHash")');
-memory.exec('CREATE UNIQUE INDEX "AirbnbListingMap_owner_listing_unique" ON "AirbnbListingMap" ("ownerId", "listingName")');
-memory.exec('CREATE UNIQUE INDEX "AirbnbTransaction_owner_rowKey_unique" ON "AirbnbTransaction" ("ownerId", "rowKey")');
+const { load, memory, setSession, setLocale } = require('./test-property-access.cjs');
 
 const lib = load('apps/web/src/lib/airbnb-income.ts');
 const service = load('apps/web/src/lib/airbnb-income-service.ts');
@@ -23,6 +13,8 @@ const importRoute = load('apps/web/src/app/api/panel/airbnb/import/route.ts');
 const listingsRoute = load('apps/web/src/app/api/panel/airbnb/listings/route.ts');
 const page = load('apps/web/src/app/[locale]/panel/ingresos/page.tsx').default;
 const layout = load('apps/web/src/app/[locale]/panel/layout.tsx').default;
+const report = load('apps/web/src/lib/monthly-report-service.ts');
+const reportPage = load('apps/web/src/app/[locale]/panel/reporte/page.tsx').default;
 
 const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/airbnb-pending.csv'), 'utf8');
 const as = (id, role) => setSession(id ? { user: { id, role } } : null);
@@ -194,7 +186,47 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     const recalculated = await render('es', { serviceFee: '10' });
     assert.equal(findAll(recalculated, node => node.type === 'input' && node.props?.name === 'serviceFee')[0].props.defaultValue, 10);
 
-    // ——— 5. Menú: «Ingresos Airbnb» solo para el dueño ———
+    // ——— 5. Reporte mensual: Airbnb aparte de las reservas de la página, por mes de pago ———
+    memory.prepare('INSERT INTO "Booking" ("id", "propertyId", "startDate", "endDate", "source", "rentAmount", "cleaningCost", "taxes") VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('bk-direct', 'pa', '2026-12-10', '2026-12-12', 'manual', '5000.00', '500.00', '0.00');
+    memory.prepare('INSERT INTO "Booking" ("id", "propertyId", "startDate", "endDate", "source", "icalFeedId", "icalKind") VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run('bk-airbnb-nocode', 'pa', '2026-12-05', '2026-12-07', 'ical', 'fa', 'reservation');
+    const manager = { id: 'a', role: 'COLLABORATOR', canPublishProperties: false };
+    const december = await report.loadMonthlyReport(manager, '2026-12', null, 'es');
+    assert.deepEqual(december.groups.flatMap(group => group.lines.map(line => line.id)), ['bk-direct'], 'la tabla de la página ya no lleva reservas de Airbnb');
+    assert.equal(december.totals.total, '5500.00', 'el total de la página no suma Airbnb');
+    assert.deepEqual(december.airbnb.lines.map(line => [line.confirmationCode, line.status]).sort(),
+      [['HMTEST0001', 'confirmed'], [null, 'estimated']].sort((x, y) => String(x[0]).localeCompare(String(y[0]))).sort(), 'pago en diciembre: HMTEST0001 + iCal sin CSV como estimado');
+    assert.equal(december.airbnb.totals.net, 2_590_812, 'neto Airbnb de diciembre (sin el estimado)');
+    const january = await report.loadMonthlyReport(manager, '2027-01', null, 'es');
+    assert.equal(january.airbnb.totals.net, 5_199_012, 'enero: HMTEST0002 (2-ene) + HMTEST0003 (7-ene)');
+    assert.equal(january.airbnb.totals.count, 2);
+    const march = await report.loadMonthlyReport(manager, '2027-03', null, 'es');
+    assert.equal(december.airbnb.totals.net + january.airbnb.totals.net + march.airbnb.totals.net, 17_087_797, 'los meses de pago cuadran con el CSV');
+    assert.equal((await report.loadMonthlyReport(manager, '2026-12', 'p1', 'es')).airbnb, null, 'con filtro de referidor no hay sección Airbnb');
+    const sheet = await report.reportSheet(january, 'es');
+    const flat = sheet.map(row => row.cells.map(c => c && typeof c === 'object' ? c.number : c ?? '').join('|'));
+    assert.ok(flat.some(row => row.startsWith('Airbnb · por mes de pago')), 'Excel/PDF: encabezado de la sección');
+    assert.ok(flat.some(row => row.startsWith('Total Airbnb (2 reservas)') && row.includes('|51990.12|')), 'Excel/PDF: total neto Airbnb de enero');
+    assert.ok(!flat.some(row => row.includes('+52')), 'sin teléfono en el reporte');
+    const pdf = await report.reportPdf(january, 'es');
+    assert.ok(pdf.byteLength > 1000);
+    for (const locale of ['es', 'en', 'fr']) {
+      setLocale(locale);
+      const tree = await reportPage({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({ month: '2027-01' }) });
+      assert.equal(findAll(tree, node => node.props?.['data-airbnb-status']).length, 2, `${locale}: 2 renglones Airbnb en enero`);
+      assert.match(testId(tree, 'airbnb-net').replace(/\s/g, ''), /51[,.  ]?990[.,]12/);
+    }
+    setLocale('es');
+    let mail;
+    globalThis.__testMailer = message => { mail = message; };
+    memory.prepare('UPDATE "User" SET "reportEmails" = ? WHERE id = ?').run(JSON.stringify(['dueno@test.invalid']), 'a');
+    const sent = await report.deliverMonthlyReport({ id: 'a', name: 'a' }, '2027-01', 'manual', 'es');
+    assert.equal(sent.status, 'sent', JSON.stringify(sent));
+    assert.match(mail.html, /Airbnb \(aparte\): 2 reservas con pago este mes/);
+    globalThis.__testMailer = undefined;
+
+    // ——— 6. Menú: «Ingresos Airbnb» solo para el dueño ———
     const nav = async () => text(await layout({ children: null, params: Promise.resolve({ locale: 'es' }) }));
     assert.ok((await nav()).includes('Ingresos Airbnb'));
     as('admin', 'ADMIN');

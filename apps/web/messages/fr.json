@@ -1465,6 +1465,12 @@
       "vatWithholding": "Retenue de TVA (%)",
       "isrWithholding": "Retenue d’ISR (%)"
     },
-    "ratesApply": "Recalculer"
+    "ratesApply": "Recalculer",
+    "reportSection": "Airbnb · par mois de versement",
+    "reportColumns": {"property": "Logement", "checkIn": "Arrivée", "checkOut": "Départ", "payout": "Date de versement", "status": "Statut", "code": "Code"},
+    "reportTotal": "Total Airbnb ({count, plural, one {# réservation} other {# réservations}})",
+    "reportEstimated": "Estimé (réservations du calendrier sans CSV ; non ajouté au total)",
+    "reportNote": "À part des réservations du site : non ajoutées à leur total et sans commission de parrain. Montants en MXN.",
+    "reportEmailLine": "Airbnb (à part) : {count, plural, one {# réservation} other {# réservations}} versées ce mois-ci, net {net}."
   }
 }

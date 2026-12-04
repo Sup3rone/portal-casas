@@ -1464,6 +1464,12 @@
       "vatWithholding": "Retención de IVA (%)",
       "isrWithholding": "Retención de ISR (%)"
     },
-    "ratesApply": "Recalcular"
+    "ratesApply": "Recalcular",
+    "reportSection": "Airbnb · por mes de pago",
+    "reportColumns": {"property": "Casa", "checkIn": "Entrada", "checkOut": "Salida", "payout": "Fecha de pago", "status": "Estado", "code": "Código"},
+    "reportTotal": "Total Airbnb ({count, plural, one {# reserva} other {# reservas}})",
+    "reportEstimated": "Estimado (reservas del calendario sin CSV; no se suma al total)",
+    "reportNote": "Aparte de las reservas de la página: no se suman a su total ni llevan comisión de referidor. Importes en MXN.",
+    "reportEmailLine": "Airbnb (aparte): {count, plural, one {# reserva} other {# reservas}} con pago este mes, neto {net}."
   }
 }

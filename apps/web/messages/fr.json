@@ -38,6 +38,9 @@
     "dark": "Activer le mode sombre"
   },
   "panel": {
+    "editTabs": "Parties de la fiche",
+    "editTab": {"details": "Données", "photos": "Photos et couverture", "rates": "Tarifs et calendrier", "sections": "Sections"},
+    "editRatesAnnual": "Les locations annuelles n’utilisent ni tarifs saisonniers ni calendrier. Si vous changez le type de location dans « Données », ils apparaissent ici.",
     "wizardSteps": {"basic": "Informations de base", "location": "Emplacement", "capacity": "Capacité et prix", "photos": "Photos", "contact": "Contact et ménage", "calendar": "Calendrier externe"},
     "wizardOptional": "(facultatif)",
     "wizardStep": "Étape {step} sur {total}",
@@ -741,6 +744,8 @@
     "referrerAccountHelp": "Doit être un compte déjà inscrit sur le site. Dans « Mon compte », il verra ses codes, le nombre de demandes et de réservations générées par chacun et son % ; il n’a pas accès au panneau. Vide = aucun compte associé."
   },
   "bookingDetail": {
+    "listCount": "Réservations",
+    "amountsNote": "Montants en MXN. Les totaux ne comptent que les réservations avec un montant saisi.",
     "confirmationCode": "Code de confirmation",
     "title": "Réservation",
     "back": "Retour aux réservations",

@@ -3,7 +3,8 @@ import { Link } from '@/i18n/navigation';
 import { panelProperty } from '@/lib/panel-server';
 import { propertyResources } from '@/lib/panel-resources';
 import PropertyForm from '@/components/panel/PropertyForm';
-import PropertyRentalType, { RentalTypeResources } from '@/components/panel/PropertyRentalType';
+import PropertyRentalType, { AnnualOnly, RentalTypeResources } from '@/components/panel/PropertyRentalType';
+import PropertyTabs from '@/components/panel/PropertyTabs';
 import PropertyPresentationEditor from '@/components/panel/PropertyPresentationEditor';
 import PublicationButton from '@/components/panel/PublicationButton';
 import ResourceEditor from '@/components/panel/ResourceEditor';
@@ -31,24 +32,38 @@ export default async function EditPropertyPage({ params, searchParams }: { param
   const autoFor = (prefix: string) => [...auto].filter(key => key.startsWith(prefix)).map(fieldNameForKey);
   const sectionAuto = Object.fromEntries(sections.map(section => [section.section, autoFor(`section:${id}:${section.section}:`)]));
   const t = await getTranslations({ locale, namespace: 'panel' });
-  return <section key={property.id} className="space-y-8">
-    <div className="flex flex-wrap gap-6"><Link href="/panel" className="text-green-700 dark:text-green-400 underline">{t('back')}</Link>
+  // T-5712: la ficha va por pestañas (Datos · Fotos · Tarifas y calendario · Secciones); todo sigue montado.
+  return <section key={property.id} className="space-y-6">
+    <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><Link href="/panel" className="font-semibold underline">{t('back')}</Link>
       {/* T-5248: mantenimientos y gastos de esta casa. */}
-      <Link href={`/panel/propiedades/${id}/gastos`} className="text-green-700 dark:text-green-400 underline">{t('expenses')}</Link></div>
-    <div className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-3xl font-semibold">{t('edit')}</h1>
-      <span>{t(property.published ? 'published' : 'draft')}</span><PublicationButton id={id} published={property.published} canManagePublication={manager.role === 'ADMIN' || manager.canPublishProperties} /></div>
+      <Link href={`/panel/propiedades/${id}/gastos`} className="font-semibold underline">{t('expenses')}</Link></div>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-3"><h1 className="text-3xl font-semibold">{t('edit')}</h1>
+        <span className={`rounded-full px-3 py-1 text-sm font-bold ${property.published ? 'bg-[#e6f0ea] text-[#2f5d4a] dark:bg-[#20352b] dark:text-[#cfe6d8]' : 'bg-[#e9e4db] text-[#2b2722] dark:bg-gray-800 dark:text-gray-100'}`}>{t(property.published ? 'published' : 'draft')}</span></div>
+      <PublicationButton id={id} published={property.published} canManagePublication={manager.role === 'ADMIN' || manager.canPublishProperties} /></div>
+    <PropertyTabs>
     <PropertyRentalType key={`${id}:${property.rentalType}`} initial={property.rentalType}>
+    <div data-tab-panel="details" className="grid gap-6">
     <PropertyForm property={property} autoTranslated={autoFor(`property:${id}:`)} />
     <PropertyPresentationEditor key={JSON.stringify(property.sectionTitles)} property={property} modules={modules} />
+    </div>
+    <div data-tab-panel="rates" className="grid gap-6">
+    <AnnualOnly><p className="rounded-2xl border bg-white p-5 text-gray-600 shadow-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">{t('editRatesAnnual')}</p></AnnualOnly>
     <RentalTypeResources>
     <ResourceEditor propertyId={id} resource="rates" items={resources.rates} />
     <AvailabilityEditor propertyId={id} bookings={resources.bookings} />
     <IcalFeedsEditor propertyId={id} feeds={feeds} notice={icalNotice} />
     </RentalTypeResources>
+    </div>
     </PropertyRentalType>
+    <div data-tab-panel="photos" className="grid gap-6">
     {resources.media.length > 0 && <SectionSlider slides={resources.media} />}
     <ResourceEditor propertyId={id} resource="media" items={resources.media.filter(item => item.type === 'PHOTO')} />
     {/* <SectionBackgroundEditor property={property} media={resources.media} /> */}
+    </div>
+    <div data-tab-panel="sections" className="grid gap-6">
     <PropertySectionsEditor propertyId={id} sections={sections} media={resources.media} modules={modules} order={property.sectionsOrder} autoTranslated={sectionAuto} />
+    </div>
+    </PropertyTabs>
   </section>;
 }

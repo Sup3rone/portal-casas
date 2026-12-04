@@ -38,6 +38,9 @@
     "dark": "Activar modo oscuro"
   },
   "panel": {
+    "editTabs": "Partes de la ficha",
+    "editTab": {"details": "Datos", "photos": "Fotos y portada", "rates": "Tarifas y calendario", "sections": "Secciones"},
+    "editRatesAnnual": "Las rentas anuales no usan tarifas por temporada ni calendario. Si cambias el tipo de renta en «Datos», aquí aparecen.",
     "wizardSteps": {"basic": "Información básica", "location": "Ubicación", "capacity": "Capacidad y precios", "photos": "Fotos", "contact": "Contacto y limpieza", "calendar": "Calendario externo"},
     "wizardOptional": "(opcional)",
     "wizardStep": "Paso {step} de {total}",
@@ -740,6 +743,8 @@
     "referrerAccountHelp": "Debe ser una cuenta ya registrada en el sitio. Verá en «Mi cuenta» sus códigos, cuántas consultas y reservas generó cada uno y su %; no entra al panel. Vacío = sin cuenta ligada."
   },
   "bookingDetail": {
+    "listCount": "Reservas",
+    "amountsNote": "Montos en MXN. Los totales suman solo las reservas con importe capturado.",
     "confirmationCode": "Código de confirmación",
     "title": "Reserva",
     "back": "Volver a reservas",

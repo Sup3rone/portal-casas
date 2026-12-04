@@ -38,6 +38,9 @@
     "dark": "Switch to dark mode"
   },
   "panel": {
+    "editTabs": "Property page parts",
+    "editTab": {"details": "Details", "photos": "Photos and cover", "rates": "Rates and calendar", "sections": "Sections"},
+    "editRatesAnnual": "Annual rentals do not use seasonal rates or a calendar. If you change the rental type in «Details», they appear here.",
     "wizardSteps": {"basic": "Basic information", "location": "Location", "capacity": "Capacity and prices", "photos": "Photos", "contact": "Contact and cleaning", "calendar": "External calendar"},
     "wizardOptional": "(optional)",
     "wizardStep": "Step {step} of {total}",
@@ -740,6 +743,8 @@
     "referrerAccountHelp": "Must be an account already registered on the site. In “My account” they will see their codes, how many inquiries and bookings each one generated and their %; they do not get panel access. Empty = no linked account."
   },
   "bookingDetail": {
+    "listCount": "Bookings",
+    "amountsNote": "Amounts in MXN. Totals only add bookings with an amount entered.",
     "confirmationCode": "Confirmation code",
     "title": "Booking",
     "back": "Back to bookings",

@@ -1,0 +1,12 @@
+/* T-5712: pestañas de la ficha «Editar». Solo se ve el bloque de la pestaña activa; los demás siguen montados. */
+.tabs { display: grid; gap: 1.5rem; }
+.tabs[data-current-tab="details"] [data-tab-panel]:not([data-tab-panel="details"]),
+.tabs[data-current-tab="photos"] [data-tab-panel]:not([data-tab-panel="photos"]),
+.tabs[data-current-tab="rates"] [data-tab-panel]:not([data-tab-panel="rates"]),
+.tabs[data-current-tab="sections"] [data-tab-panel]:not([data-tab-panel="sections"]) { display: none !important; }
+.bar { position: sticky; top: 0; z-index: 15; display: flex; gap: .25rem; overflow-x: auto; padding: .375rem; border: 1px solid var(--panel-border); border-radius: 999px; background: var(--panel-surface); scrollbar-width: none; }
+.bar::-webkit-scrollbar { display: none; }
+:global(.panel-skin) .tabs button.tab { flex: 0 0 auto; min-height: var(--panel-touch, 2.75rem); padding: 0 1.125rem; border-radius: 999px; background-color: transparent; color: var(--panel-muted); font-weight: 600; white-space: nowrap; }
+:global(.panel-skin) .tabs button.tab:hover:not([aria-current]) { background-color: var(--panel-accent); color: var(--panel-text); }
+:global(.panel-skin) .tabs button.tab[aria-current="page"] { background-color: var(--panel-selected); color: var(--panel-on-selected); }
+.panel { display: grid; gap: 1.5rem; min-width: 0; }

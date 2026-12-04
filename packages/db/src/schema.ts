@@ -443,3 +443,56 @@ export const expenseReminderDeliveries = pgTable('ExpenseReminderDelivery', {
   check('ExpenseReminderDelivery_status_check', sql`${table.status} in ('pending', 'sent', 'failed')`),
   uniqueIndex('ExpenseReminderDelivery_once').on(table.userId, table.day).where(sql`${table.status} in ('pending', 'sent')`),
 ]);
+
+// T-5742: «Ingresos Airbnb» del dueño (COLLABORATOR). El dueño sube el CSV de «Cobros pendientes» de Airbnb; no hay
+// API. Del huésped se guarda solo el nombre (el teléfono del CSV se descarta al leerlo). SQL: scripts/sql/airbnb-income.sql.
+export const airbnbTransactionKinds = ['reservation', 'host_tax', 'vat_withholding', 'isr_withholding', 'other'] as const;
+export const airbnbImports = pgTable('AirbnbImport', {
+  id: text('id').primaryKey(),
+  ownerId: text('ownerId').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  filename: text('filename').notNull(),
+  contentHash: text('contentHash').notNull(),   // sha256 del archivo: el mismo archivo no se importa dos veces
+  rowCount: integer('rowCount').notNull(),
+  total: numeric('total', { precision: 12, scale: 2 }).notNull(), // suma de «Monto» (control)
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, table => [uniqueIndex('AirbnbImport_owner_hash_unique').on(table.ownerId, table.contentHash)]);
+
+// Anuncio de Airbnb («Espacio» en el CSV) → casa del portal. propertyId null = sin asignar todavía.
+export const airbnbListingMaps = pgTable('AirbnbListingMap', {
+  id: text('id').primaryKey(),
+  ownerId: text('ownerId').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  listingName: text('listingName').notNull(),
+  propertyId: text('propertyId').references(() => properties.id, { onDelete: 'set null' }),
+}, table => [uniqueIndex('AirbnbListingMap_owner_listing_unique').on(table.ownerId, table.listingName)]);
+
+// Un renglón del CSV. rowKey = código de confirmación + tipo (o una huella del renglón si no trae código): volver a
+// subir un CSV posterior actualiza el renglón en vez de duplicarlo. La reserva y la casa se resuelven al leer
+// (Booking.confirmationCode, o anuncio + fechas), no se guardan aquí.
+export const airbnbTransactions = pgTable('AirbnbTransaction', {
+  id: text('id').primaryKey(),
+  ownerId: text('ownerId').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  importId: text('importId').notNull().references(() => airbnbImports.id, { onDelete: 'cascade' }),
+  rowKey: text('rowKey').notNull(),
+  payoutDate: date('payoutDate').notNull(),
+  kind: text('kind').$type<typeof airbnbTransactionKinds[number]>().notNull(),
+  typeLabel: text('typeLabel').notNull(),
+  confirmationCode: text('confirmationCode'),
+  reservationStatus: text('reservationStatus'),
+  bookedDate: date('bookedDate'),
+  startDate: date('startDate'),
+  endDate: date('endDate'),
+  nights: integer('nights'),
+  guestName: text('guestName'),
+  listingName: text('listingName'),
+  currency: text('currency').notNull(),
+  amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+  serviceFee: numeric('serviceFee', { precision: 12, scale: 2 }),
+  cleaningFee: numeric('cleaningFee', { precision: 12, scale: 2 }),
+  grossEarnings: numeric('grossEarnings', { precision: 12, scale: 2 }),
+  airbnbTaxes: numeric('airbnbTaxes', { precision: 12, scale: 2 }),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  uniqueIndex('AirbnbTransaction_owner_rowKey_unique').on(table.ownerId, table.rowKey),
+  index('AirbnbTransaction_owner_payout_idx').on(table.ownerId, table.payoutDate),
+  check('AirbnbTransaction_kind_check', sql`${table.kind} in ('reservation', 'host_tax', 'vat_withholding', 'isr_withholding', 'other')`),
+]);

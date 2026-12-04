@@ -213,6 +213,9 @@
     "invalidAttachmentType": "Solo se aceptan imágenes JPG, PNG o WebP y PDF.",
     "invalidAttachmentSize": "El archivo pesa más de 4 MB.",
     "attachmentsDisabled": "Adjuntar facturas aún no está activado.",
+    "emptyAirbnbCsv": "Elige el archivo CSV de cobros pendientes de Airbnb.",
+    "invalidAirbnbCsv": "Ese archivo no parece el CSV de cobros pendientes de Airbnb. Descárgalo otra vez sin abrirlo en Excel.",
+    "airbnbCsvTooLarge": "El archivo pesa más de 1 MB.",
     "navGroupProperties": "Propiedades",
     "navGroupGuests": "Huéspedes",
     "navGroupBusiness": "Negocio",
@@ -1405,5 +1408,61 @@
     "apply": "Aplicar tema",
     "applied": "Tema aplicado. El sitio público ya lo muestra.",
     "notReady": "Falta aplicar el SQL del tema en la base de datos. Avísale al equipo técnico."
+  },
+  "airbnbIncome": {
+    "navTitle": "Ingresos Airbnb",
+    "title": "Ingresos de Airbnb",
+    "intro": "Lo que Airbnb te paga por reserva y por mes, con su comisión, impuestos y retenciones. Solo tú lo ves.",
+    "importTitle": "Subir cobros pendientes",
+    "importHelp": "En Airbnb: Ingresos → Cobros pendientes → Descargar CSV. Si vuelves a subir un archivo, no se duplica: se actualizan las reservas que ya estaban.",
+    "csvLabel": "Archivo CSV de Airbnb",
+    "import": "Importar",
+    "importing": "Importando…",
+    "imported": "Listo: {rows} renglones importados, total {total} MXN.",
+    "importDuplicate": "Ese archivo ya estaba importado ({rows} renglones, total {total} MXN). No se cambió nada.",
+    "importLine": "{file} · {date} · {rows} renglones · {total}",
+    "totals": {
+      "paid": "Pagado según fecha",
+      "pending": "Por cobrar",
+      "estimated": "Estimado",
+      "net": "Total neto"
+    },
+    "toCollect": "Por cobrar",
+    "status": {
+      "paid": "Pagado según fecha",
+      "pending": "Pendiente de pago",
+      "confirmed": "Confirmado",
+      "estimated": "Estimado"
+    },
+    "chartTitle": "Neto por mes de pago",
+    "month": "Mes",
+    "chartNote": "«Pagado según fecha»: Airbnb no da un archivo de pagos hechos, así que se da por pagado cuando su fecha de pago ya pasó. «Estimado»: reservas del calendario que aún no aparecen en un CSV, calculadas con las tasas de abajo.",
+    "listingsTitle": "Anuncios y casas",
+    "listingsHelp": "Cada anuncio de Airbnb está ligado a una de tus casas.",
+    "listingsPending": "{count, plural, one {# anuncio no tiene casa asignada.} other {# anuncios no tienen casa asignada.}} Elige a qué casa corresponde.",
+    "noProperty": "Sin asignar",
+    "unassigned": "Sin casa asignada",
+    "reservationsTitle": "Por reserva",
+    "empty": "Todavía no hay cobros. Sube el CSV de cobros pendientes de Airbnb.",
+    "columns": {
+      "stay": "Estancia",
+      "guest": "Huésped",
+      "payout": "Pago",
+      "gross": "Bruto",
+      "serviceFee": "Comisión Airbnb",
+      "hostTax": "Impuestos anfitrión",
+      "withholdings": "Retenciones IVA e ISR",
+      "net": "Neto"
+    },
+    "amountsNote": "Importes en MXN. Bruto = renta + limpieza. Neto = lo que deposita Airbnb.",
+    "ratesTitle": "Tasas para estimar",
+    "ratesHelp": "Porcentaje sobre el bruto. Se usan solo para las reservas «Estimado»; vienen de tu CSV de diciembre de 2026.",
+    "rates": {
+      "serviceFee": "Comisión Airbnb (%)",
+      "hostTax": "Impuestos anfitrión (%)",
+      "vatWithholding": "Retención de IVA (%)",
+      "isrWithholding": "Retención de ISR (%)"
+    },
+    "ratesApply": "Recalcular"
   }
 }

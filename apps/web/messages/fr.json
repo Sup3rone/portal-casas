@@ -213,6 +213,9 @@
     "invalidAttachmentType": "Seules les images JPG, PNG ou WebP et les PDF sont acceptés.",
     "invalidAttachmentSize": "Le fichier dépasse 4 Mo.",
     "attachmentsDisabled": "L’ajout de factures n’est pas encore activé.",
+    "emptyAirbnbCsv": "Choisissez le fichier CSV des versements à venir d’Airbnb.",
+    "invalidAirbnbCsv": "Ce fichier ne ressemble pas au CSV des versements à venir d’Airbnb. Téléchargez-le à nouveau sans l’ouvrir dans Excel.",
+    "airbnbCsvTooLarge": "Le fichier dépasse 1 Mo.",
     "navGroupProperties": "Propriétés",
     "navGroupGuests": "Voyageurs",
     "navGroupBusiness": "Activité",
@@ -1406,5 +1409,61 @@
     "apply": "Appliquer le thème",
     "applied": "Thème appliqué. Le site public l’affiche déjà.",
     "notReady": "Le SQL du thème n’est pas encore appliqué à la base de données. Prévenez l’équipe technique."
+  },
+  "airbnbIncome": {
+    "navTitle": "Revenus Airbnb",
+    "title": "Revenus Airbnb",
+    "intro": "Ce qu’Airbnb vous verse par réservation et par mois, avec sa commission, les taxes et les retenues. Vous seul le voyez.",
+    "importTitle": "Importer les versements à venir",
+    "importHelp": "Dans Airbnb : Revenus → Versements à venir → Télécharger le CSV. Réimporter un fichier ne crée pas de doublon : les réservations existantes sont mises à jour.",
+    "csvLabel": "Fichier CSV d’Airbnb",
+    "import": "Importer",
+    "importing": "Importation…",
+    "imported": "Terminé : {rows} lignes importées, total {total} MXN.",
+    "importDuplicate": "Ce fichier était déjà importé ({rows} lignes, total {total} MXN). Rien n’a changé.",
+    "importLine": "{file} · {date} · {rows} lignes · {total}",
+    "totals": {
+      "paid": "Payé selon la date",
+      "pending": "À encaisser",
+      "estimated": "Estimé",
+      "net": "Total net"
+    },
+    "toCollect": "À encaisser",
+    "status": {
+      "paid": "Payé selon la date",
+      "pending": "Versement en attente",
+      "confirmed": "Confirmé",
+      "estimated": "Estimé"
+    },
+    "chartTitle": "Net par mois de versement",
+    "month": "Mois",
+    "chartNote": "« Payé selon la date » : Airbnb ne fournit pas de fichier des versements effectués ; un versement est compté comme payé une fois sa date passée. « Estimé » : réservations du calendrier absentes des CSV, calculées avec les taux ci-dessous.",
+    "listingsTitle": "Annonces et logements",
+    "listingsHelp": "Chaque annonce Airbnb est liée à l’un de vos logements.",
+    "listingsPending": "{count, plural, one {# annonce n’a pas de logement attribué.} other {# annonces n’ont pas de logement attribué.}} Choisissez le logement correspondant.",
+    "noProperty": "Non attribuée",
+    "unassigned": "Aucun logement attribué",
+    "reservationsTitle": "Par réservation",
+    "empty": "Aucun versement pour l’instant. Importez le CSV des versements à venir d’Airbnb.",
+    "columns": {
+      "stay": "Séjour",
+      "guest": "Voyageur",
+      "payout": "Versement",
+      "gross": "Brut",
+      "serviceFee": "Commission Airbnb",
+      "hostTax": "Taxes de l’hôte",
+      "withholdings": "Retenues TVA et ISR",
+      "net": "Net"
+    },
+    "amountsNote": "Montants en MXN. Brut = loyer + ménage. Net = ce qu’Airbnb verse.",
+    "ratesTitle": "Taux pour les estimations",
+    "ratesHelp": "Pourcentage du brut. Utilisés seulement pour les réservations « Estimé » ; tirés de votre CSV de décembre 2026.",
+    "rates": {
+      "serviceFee": "Commission Airbnb (%)",
+      "hostTax": "Taxes de l’hôte (%)",
+      "vatWithholding": "Retenue de TVA (%)",
+      "isrWithholding": "Retenue d’ISR (%)"
+    },
+    "ratesApply": "Recalculer"
   }
 }

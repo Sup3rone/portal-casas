@@ -1,0 +1,229 @@
+// T-5742: «Ingresos Airbnb» — lectura del CSV de «Cobros pendientes» y cálculos del panel del dueño. Sin BD ni red:
+// lo prueba scripts/test-airbnb-income.cjs con un CSV anonimizado que conserva los importes del real.
+// Importes en centavos enteros (Number): sin flotantes al sumar. El teléfono del huésped («Contacto») no sale de aquí.
+
+export type AirbnbKind = 'reservation' | 'host_tax' | 'vat_withholding' | 'isr_withholding' | 'other';
+export type AirbnbRow = {
+  rowKey: string; payoutDate: string; kind: AirbnbKind; typeLabel: string; confirmationCode: string | null;
+  reservationStatus: string | null; bookedDate: string | null; startDate: string | null; endDate: string | null; nights: number | null;
+  guestName: string | null; listingName: string | null; currency: string;
+  amount: number; serviceFee: number | null; cleaningFee: number | null; grossEarnings: number | null; airbnbTaxes: number | null;
+};
+export class AirbnbCsvError extends Error {}
+
+export const MAX_AIRBNB_CSV_BYTES = 1024 * 1024; // un año de cobros cabe de sobra
+
+// Encabezados del CSV de Airbnb (español, como lo exporta la cuenta del cliente; inglés por si cambia el idioma).
+const columns = {
+  payoutDate: ['Fecha', 'Date'],
+  type: ['Tipo', 'Type'],
+  confirmationCode: ['Código de confirmación', 'Confirmation code', 'Confirmation Code'],
+  reservationStatus: ['Estado de la reservación', 'Reservation status'],
+  bookedDate: ['Fecha de la reservación', 'Booking date'],
+  startDate: ['Fecha de inicio', 'Start date'],
+  endDate: ['Fecha de finalización', 'End date'],
+  nights: ['Noches', 'Nights'],
+  guestName: ['Huésped', 'Guest'],
+  listingName: ['Espacio', 'Listing'],
+  currency: ['Moneda', 'Currency'],
+  amount: ['Monto', 'Amount'],
+  serviceFee: ['Tarifa de servicio', 'Service fee'],
+  cleaningFee: ['Tarifa de limpieza', 'Cleaning fee'],
+  grossEarnings: ['Ingresos brutos', 'Gross earnings'],
+  airbnbTaxes: ['Impuesto liquidado por Airbnb', 'Occupancy taxes'],
+} as const;
+const required = ['payoutDate', 'type', 'currency', 'amount'] as const;
+
+const kinds: [RegExp, AirbnbKind][] = [
+  [/^(reservación|reservacion|reservation)$/i, 'reservation'],
+  [/^impuestos liquidados como anfitri[oó]n$|^pass through tot$/i, 'host_tax'],
+  [/retenci[oó]n del iva/i, 'vat_withholding'],
+  [/retenci[oó]n del impuesto sobre la renta/i, 'isr_withholding'],
+];
+
+/** CSV RFC 4180: comillas dobles, comas y saltos dentro de comillas, CRLF o LF, BOM. */
+export function parseCsv(text: string): string[][] {
+  const source = text.replace(/^﻿/, '');
+  const rows: string[][] = [];
+  let row: string[] = [], field = '', quoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (quoted) {
+      if (char !== '"') field += char;
+      else if (source[i + 1] === '"') { field += '"'; i++; }
+      else quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === ',') { row.push(field); field = ''; }
+    else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += char;
+  }
+  if (quoted) throw new AirbnbCsvError('invalidAirbnbCsv');
+  if (field || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(cells => cells.some(cell => cell.trim()));
+}
+
+/** «5,530.88» / «-2384.00» → centavos. Vacío → null. Otro formato → error (no se adivina). */
+export function parseCents(value: string): number | null {
+  const clean = value.trim().replace(/,/g, '');
+  if (!clean) return null;
+  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(clean);
+  if (!match) throw new AirbnbCsvError('invalidAirbnbCsv');
+  const cents = Number(match[2]) * 100 + Number((match[3] ?? '').padEnd(2, '0'));
+  if (!Number.isSafeInteger(cents)) throw new AirbnbCsvError('invalidAirbnbCsv');
+  return match[1] ? -cents : cents;
+}
+
+/** Fechas del CSV en mes/día/año («12/26/2026») → 'YYYY-MM-DD'. Vacío → null. */
+export function parseUsDate(value: string): string | null {
+  const clean = value.trim();
+  if (!clean) return null;
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(clean);
+  if (!match) throw new AirbnbCsvError('invalidAirbnbCsv');
+  const [month, day, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) throw new AirbnbCsvError('invalidAirbnbCsv');
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export const centsToDecimal = (cents: number) => {
+  const sign = cents < 0 ? '-' : '', abs = Math.abs(cents);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+};
+export const decimalToCents = (value: string | null) => value == null ? null : parseCents(value);
+
+/** Lee el CSV de «Cobros pendientes». Descarta «Contacto» (teléfono) y las columnas de huéspedes/referencias. */
+export function parseAirbnbCsv(text: string): AirbnbRow[] {
+  const [header, ...body] = parseCsv(text);
+  if (!header) throw new AirbnbCsvError('invalidAirbnbCsv');
+  const names = header.map(name => name.trim());
+  const at = Object.fromEntries(Object.entries(columns).map(([key, aliases]) =>
+    [key, names.findIndex(name => (aliases as readonly string[]).includes(name))])) as Record<keyof typeof columns, number>;
+  if (required.some(key => at[key] < 0)) throw new AirbnbCsvError('invalidAirbnbCsv');
+  if (!body.length) throw new AirbnbCsvError('emptyAirbnbCsv');
+  return body.map(cells => {
+    const get = (key: keyof typeof columns) => at[key] < 0 ? '' : (cells[at[key]] ?? '').trim();
+    const text = (key: keyof typeof columns) => get(key) || null;
+    const typeLabel = get('type'), payoutDate = parseUsDate(get('payoutDate')), amount = parseCents(get('amount'));
+    if (!typeLabel || !payoutDate || amount == null || !get('currency')) throw new AirbnbCsvError('invalidAirbnbCsv');
+    const kind = kinds.find(([pattern]) => pattern.test(typeLabel))?.[1] ?? 'other';
+    const nights = get('nights') ? Number(get('nights')) : null;
+    const row: Omit<AirbnbRow, 'rowKey'> = {
+      payoutDate, kind, typeLabel, confirmationCode: text('confirmationCode'), reservationStatus: text('reservationStatus'),
+      bookedDate: parseUsDate(get('bookedDate')), startDate: parseUsDate(get('startDate')), endDate: parseUsDate(get('endDate')),
+      nights: nights != null && Number.isInteger(nights) && nights >= 0 ? nights : null,
+      guestName: text('guestName'), listingName: text('listingName'), currency: get('currency').toUpperCase(),
+      amount, serviceFee: parseCents(get('serviceFee')), cleaningFee: parseCents(get('cleaningFee')),
+      grossEarnings: parseCents(get('grossEarnings')), airbnbTaxes: parseCents(get('airbnbTaxes')),
+    };
+    return { ...row, rowKey: rowKey(row) };
+  });
+}
+
+/** Clave estable: un mismo cobro en un CSV posterior actualiza su renglón en vez de duplicarlo. */
+export function rowKey(row: Pick<AirbnbRow, 'confirmationCode' | 'kind' | 'typeLabel' | 'payoutDate' | 'amount' | 'listingName'>) {
+  if (row.confirmationCode) return `${row.confirmationCode}|${row.kind === 'other' ? `other:${row.typeLabel}` : row.kind}`;
+  return `sin-codigo|${row.payoutDate}|${row.typeLabel}|${row.amount}|${row.listingName ?? ''}`;
+}
+
+export const sumCents = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
+
+// ——— Cálculos del panel ———
+
+/** Porcentajes sobre los ingresos brutos (renta + limpieza), medidos en el CSV real del 03-12-2026. Editables en la página. */
+export type AirbnbRates = { serviceFee: number; hostTax: number; vatWithholding: number; isrWithholding: number };
+export const DEFAULT_RATES: AirbnbRates = { serviceFee: 18.56, hostTax: 16, vatWithholding: 8, isrWithholding: 2.5 };
+
+export function parseRates(query: Record<string, string | undefined>): AirbnbRates {
+  const rate = (key: keyof AirbnbRates) => {
+    const value = Number(query[key]);
+    return query[key] != null && query[key] !== '' && Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value * 100) / 100 : DEFAULT_RATES[key];
+  };
+  return { serviceFee: rate('serviceFee'), hostTax: rate('hostTax'), vatWithholding: rate('vatWithholding'), isrWithholding: rate('isrWithholding') };
+}
+
+/** Neto estimado que pagaría Airbnb por unos ingresos brutos: bruto − comisión + impuesto del anfitrión − retenciones. */
+export function estimateNet(grossCents: number, rates: AirbnbRates) {
+  const share = (percent: number) => Math.round(grossCents * percent / 100);
+  return grossCents - share(rates.serviceFee) + share(rates.hostTax) - share(rates.vatWithholding) - share(rates.isrWithholding);
+}
+
+export type IncomeStatus = 'estimated' | 'confirmed' | 'pending' | 'paid';
+export type StoredTransaction = Omit<AirbnbRow, 'rowKey'>;
+export type KnownBooking = { id: string; propertyId: string; startDate: string; endDate: string; confirmationCode: string | null; rentAmount: string | null; cleaningCost: string | null };
+export type IncomeReservation = {
+  key: string; status: IncomeStatus; confirmationCode: string | null; guestName: string | null; listingName: string | null;
+  propertyId: string | null; bookingId: string | null; startDate: string | null; endDate: string | null; nights: number | null; payoutDate: string;
+  gross: number | null; serviceFee: number | null; hostTax: number; vatWithholding: number; isrWithholding: number; other: number; net: number | null;
+};
+export type IncomeMonth = { month: string; paid: number; pending: number; estimated: number };
+export type AirbnbIncome = {
+  reservations: IncomeReservation[]; months: IncomeMonth[];
+  totals: { paid: number; pending: number; estimated: number; net: number; gross: number };
+  unmatched: number;
+};
+
+/** Agrupa los renglones por reserva, liga cada una con su Booking y suma estimados de las reservas que aún no
+ *  llegan en el CSV. listingProperty: anuncio → casa asignada por el dueño. */
+export function buildIncome({ transactions, bookings, listingProperty, today, rates }: {
+  transactions: StoredTransaction[]; bookings: KnownBooking[]; listingProperty: Map<string, string | null>; today: string; rates: AirbnbRates;
+}): AirbnbIncome {
+  const byCode = new Map(bookings.filter(booking => booking.confirmationCode).map(booking => [booking.confirmationCode!, booking]));
+  const groups = new Map<string, StoredTransaction[]>();
+  for (const row of transactions) {
+    const key = row.confirmationCode ?? `sin-codigo|${row.payoutDate}|${row.typeLabel}|${row.amount}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  const used = new Set<string>();
+  const reservations: IncomeReservation[] = [];
+  for (const [key, rows] of groups) {
+    const main = rows.find(row => row.kind === 'reservation') ?? rows[0];
+    const sum = (kind: AirbnbKind) => rows.filter(row => row.kind === kind).reduce((total, row) => total + row.amount, 0);
+    const mapped = main.listingName ? listingProperty.get(main.listingName) ?? null : null;
+    // 1) código de confirmación (lo guarda el sync iCal); 2) casa del anuncio + mismas fechas.
+    const booking = (main.confirmationCode ? byCode.get(main.confirmationCode) : undefined)
+      ?? (mapped ? bookings.find(candidate => candidate.propertyId === mapped && candidate.startDate === main.startDate && candidate.endDate === main.endDate) : undefined);
+    if (booking) used.add(booking.id);
+    const payoutDate = rows.map(row => row.payoutDate).sort().at(-1)!;
+    const status: IncomeStatus = payoutDate <= today ? 'paid' : main.startDate && main.startDate > today ? 'confirmed' : 'pending';
+    reservations.push({
+      key, status, confirmationCode: main.confirmationCode, guestName: main.guestName, listingName: main.listingName,
+      propertyId: booking?.propertyId ?? mapped, bookingId: booking?.id ?? null,
+      startDate: main.startDate, endDate: main.endDate, nights: main.nights, payoutDate,
+      gross: rows.find(row => row.kind === 'reservation')?.grossEarnings ?? null,
+      serviceFee: rows.find(row => row.kind === 'reservation')?.serviceFee ?? null,
+      hostTax: sum('host_tax'), vatWithholding: sum('vat_withholding'), isrWithholding: sum('isr_withholding'), other: sum('other'),
+      net: rows.reduce((total, row) => total + row.amount, 0),
+    });
+  }
+  // Estimados: reservas de Airbnb (iCal) que siguen por venir o en curso y todavía no están en ningún CSV.
+  for (const booking of bookings) {
+    if (used.has(booking.id) || booking.endDate < today) continue;
+    const rent = decimalToCents(booking.rentAmount), cleaning = decimalToCents(booking.cleaningCost);
+    const gross = rent == null && cleaning == null ? null : (rent ?? 0) + (cleaning ?? 0);
+    reservations.push({
+      key: `estimado|${booking.id}`, status: 'estimated', confirmationCode: booking.confirmationCode, guestName: null, listingName: null,
+      propertyId: booking.propertyId, bookingId: booking.id, startDate: booking.startDate, endDate: booking.endDate,
+      nights: Math.round((Date.parse(booking.endDate) - Date.parse(booking.startDate)) / 86_400_000), payoutDate: booking.endDate,
+      gross, serviceFee: null, hostTax: 0, vatWithholding: 0, isrWithholding: 0, other: 0, net: gross == null ? null : estimateNet(gross, rates),
+    });
+  }
+  reservations.sort((a, b) => a.payoutDate.localeCompare(b.payoutDate) || (a.startDate ?? '').localeCompare(b.startDate ?? ''));
+
+  const months = new Map<string, IncomeMonth>();
+  const totals = { paid: 0, pending: 0, estimated: 0, net: 0, gross: 0 };
+  for (const reservation of reservations) {
+    if (reservation.net == null) continue;
+    const month = reservation.payoutDate.slice(0, 7);
+    const entry = months.get(month) ?? { month, paid: 0, pending: 0, estimated: 0 };
+    const bucket = reservation.status === 'paid' ? 'paid' : reservation.status === 'estimated' ? 'estimated' : 'pending';
+    entry[bucket] += reservation.net; totals[bucket] += reservation.net; totals.net += reservation.net;
+    totals.gross += reservation.gross ?? 0;
+    months.set(month, entry);
+  }
+  return {
+    reservations, months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)), totals,
+    unmatched: reservations.filter(reservation => reservation.status !== 'estimated' && !reservation.propertyId).length,
+  };
+}

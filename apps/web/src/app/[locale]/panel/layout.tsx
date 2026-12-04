@@ -20,6 +20,7 @@ export default async function PanelLayout({ children, params }: { children: Reac
   const content = await getTranslations({ locale, namespace: 'siteContent' });
   const referrals = await getTranslations({ locale, namespace: 'referrals' });
   const report = await getTranslations({ locale, namespace: 'monthlyReport' });
+  const income = await getTranslations({ locale, namespace: 'airbnbIncome' }); // T-5742
   const vendor = await getTranslations({ locale, namespace: 'vendor' });
   const emails = await getTranslations({ locale, namespace: 'emailLog' });
   // T-5706: número de consultas sin leer junto a «Bandeja» (solo el colaborador tiene Bandeja en el menú).
@@ -52,6 +53,8 @@ export default async function PanelLayout({ children, params }: { children: Reac
       <p className={g}>{t('navGroupBusiness')}</p>
       {/* T-4739: reporte mensual de comisiones, solo para el colaborador (el ADMIN administra funcionalidades). */}
       {manager.role === 'COLLABORATOR' && <Link href="/panel/reporte" className={l}>{report('navTitle')}</Link>}
+      {/* T-5742: ingresos de Airbnb, solo el dueño (como el reporte mensual). */}
+      {manager.role === 'COLLABORATOR' && <Link href="/panel/ingresos" className={l}>{income('navTitle')}</Link>}
       {/* T-4767: el ADMIN ve todos los referidores; el dueño (COLLABORATOR) administra los suyos. «Mis referidos» (T-4736) descontinuado. */}
       <Link href="/panel/referidos" className={l}>{referrals(manager.role === 'ADMIN' ? 'title' : 'ownerTitle')}</Link>
       <Link href="/panel/vender" className={l}>{vendor('navSell')}</Link>

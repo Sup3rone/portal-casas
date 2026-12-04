@@ -101,6 +101,11 @@ async function main() {
     for (const child of [node.props?.children].flat(Infinity)) nodes(child, predicate, result);
     return result;
   }
+  // T-5708: la biblioteca arranca plegada; «Elegir fotos» la despliega.
+  const grid = () => nodes(renderInteractive(), node => node.props?.id === 'cover-photos-pa')[0];
+  assert.match(grid().props.className, /^hidden /, 'Biblioteca plegada al abrir');
+  nodes(renderInteractive(), node => node.props?.['aria-controls'] === 'cover-photos-pa')[0].props.onClick();
+  assert.match(grid().props.className, /^grid /, 'Elegir fotos despliega');
   for (let i = 0; i < 5; i++) nodes(renderInteractive(), node => node.props?.type === 'checkbox')[i].props.onChange();
   let checkboxes = nodes(renderInteractive(), node => node.props?.type === 'checkbox');
   assert.equal(checkboxes[5].props.disabled, true);

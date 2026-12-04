@@ -370,6 +370,9 @@
     "explorar": "Explore properties"
   },
   "coverEditor": {
+    "choose": "Choose photos",
+    "done": "Done",
+    "noneSelected": "No cover chosen: the listing uses the first photo in order.",
     "title": "Cover",
     "hint": "Choose up to 5 library photos and order them with the buttons. Files cannot be uploaded here. Without a selection, listings use the first photo by order.",
     "photo": "Photo {number}",

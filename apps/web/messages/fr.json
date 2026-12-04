@@ -370,6 +370,9 @@
     "explorar": "Explorer les propriétés"
   },
   "coverEditor": {
+    "choose": "Choisir des photos",
+    "done": "Terminé",
+    "noneSelected": "Aucune couverture choisie : la liste utilise la première photo.",
     "title": "Couverture",
     "hint": "Choisissez jusqu'à 5 photos de la photothèque et ordonnez-les avec les boutons. Aucun téléversement ici. Sans sélection, la liste utilise la première photo par ordre.",
     "photo": "Photo {number}",

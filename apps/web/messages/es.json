@@ -370,6 +370,9 @@
     "explorar": "Explorar propiedades"
   },
   "coverEditor": {
+    "choose": "Elegir fotos",
+    "done": "Listo",
+    "noneSelected": "Sin portada elegida: el listado usa la primera foto por orden.",
     "title": "Portada",
     "hint": "Elige hasta 5 fotos de la biblioteca y ordénalas con los botones. No se suben archivos aquí. Sin selección, el listado usa la primera foto por orden.",
     "photo": "Foto {number}",

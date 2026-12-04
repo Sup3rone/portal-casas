@@ -120,6 +120,8 @@ export default async function MonthlyReportPage({ params, searchParams }: {
     {/* T-5742: Airbnb aparte de las reservas de la página, por mes de pago (importes del CSV de cobros). */}
     {report.airbnb && report.airbnb.lines.length > 0 && <section data-airbnb-report="" className={`${card} space-y-2`}>
       <h2 className="text-xl font-semibold">{a('reportSection')}</h2>
+      {report.airbnb.totals.estimatedCount > 0 && <p data-airbnb-estimated-note="" className="rounded border border-teal-300 bg-teal-50 p-2 text-sm text-teal-900 dark:border-teal-700 dark:bg-teal-900/40 dark:text-teal-100">
+        {a('reportEstimatedBanner', { count: report.airbnb.totals.estimatedCount })}</p>}
       <div className="overflow-x-auto"><table className="w-full min-w-[56rem] text-left text-sm">
         <thead><tr className="text-gray-600 dark:text-gray-300">
           {(['stay', 'guest', 'payout', 'gross', 'serviceFee', 'hostTax', 'withholdings', 'net'] as const).map(key =>
@@ -130,11 +132,11 @@ export default async function MonthlyReportPage({ params, searchParams }: {
             <td className="p-2"><span className="block whitespace-nowrap">{line.startDate ? day(line.startDate) : '—'} – {line.endDate ? day(line.endDate) : '—'}</span>
               <span className="block break-words text-xs text-gray-600 dark:text-gray-300">{line.propertyTitle ?? a('unassigned')}{line.confirmationCode ? ` · ${line.confirmationCode}` : ''}</span></td>
             <td className="p-2 break-words">{line.guestName ?? '—'}</td>
-            <td className="p-2 whitespace-nowrap">{day(line.payoutDate)}<span className="mt-1 block w-fit rounded bg-rose-100 px-1 text-xs text-rose-900 dark:bg-rose-900/50 dark:text-rose-100">Airbnb · {a(`status.${line.status}`)}</span></td>
+            <td className="p-2 whitespace-nowrap">{day(line.payoutDate)}<span className="mt-1 block w-fit rounded bg-rose-100 px-1 text-xs text-rose-900 dark:bg-rose-900/50 dark:text-rose-100">Airbnb · {a(`status.${line.status}`)}{line.estimateSource ? ` · ${a(`estimateSource.${line.estimateSource}`)}` : ''}</span></td>
             <td className={num}>{cents(line.gross)}</td>
             <td className={num}>{line.serviceFee == null ? '—' : cents(-line.serviceFee)}</td>
-            <td className={num}>{line.status === 'estimated' ? '—' : cents(line.hostTax)}</td>
-            <td className={num}>{line.status === 'estimated' ? '—' : cents(line.withholdings)}</td>
+            <td className={num}>{line.net == null ? '—' : cents(line.hostTax)}</td>
+            <td className={num}>{line.net == null ? '—' : cents(line.withholdings)}</td>
             <td className={num}>{cents(line.net)}</td>
           </tr>)}
           <tr className="border-t font-semibold dark:border-gray-700">
@@ -143,8 +145,8 @@ export default async function MonthlyReportPage({ params, searchParams }: {
             <td className={num}>{cents(report.airbnb.totals.hostTax)}</td><td className={num}>{cents(report.airbnb.totals.withholdings)}</td>
             <td className={num} data-testid="airbnb-net">{cents(report.airbnb.totals.net)}</td>
           </tr>
-          {report.airbnb.totals.estimated !== 0 && <tr className="text-gray-600 dark:text-gray-300">
-            <td className="p-2" colSpan={7}>{a('reportEstimated')}</td><td className={num}>{cents(report.airbnb.totals.estimated)}</td></tr>}
+          {report.airbnb.totals.estimatedCount > 0 && <tr className="text-gray-600 dark:text-gray-300">
+            <td className="p-2" colSpan={7}>{a('reportEstimated', { count: report.airbnb.totals.estimatedCount })}</td><td className={num}>{cents(report.airbnb.totals.estimated)}</td></tr>}
         </tbody>
       </table></div>
       <p className="text-sm text-gray-600 dark:text-gray-300">{a('reportNote')} <Link href="/panel/ingresos" className="font-semibold text-[#2b2722] underline dark:text-gray-100">{a('navTitle')}</Link></p>

@@ -1437,7 +1437,7 @@
     },
     "chartTitle": "Net by payout month",
     "month": "Month",
-    "chartNote": "“Paid by date”: Airbnb does not provide a file of completed payouts, so a payout counts as paid once its date has passed. “Estimated”: calendar bookings not yet in a CSV, calculated with the rates below.",
+    "chartNote": "“Paid by date”: Airbnb does not provide a file of completed payouts, so a payout counts as paid once its date has passed. “Estimated”: calendar bookings not yet in a CSV, calculated from the recorded rent or the site’s rates and the rates below.",
     "listingsTitle": "Listings and properties",
     "listingsHelp": "Each Airbnb listing is linked to one of your properties.",
     "listingsPending": "{count, plural, one {# listing has no property assigned.} other {# listings have no property assigned.}} Choose the matching property.",
@@ -1468,8 +1468,11 @@
     "reportSection": "Airbnb · by payout month",
     "reportColumns": {"property": "Property", "checkIn": "Check-in", "checkOut": "Check-out", "payout": "Payout date", "status": "Status", "code": "Code"},
     "reportTotal": "Airbnb total ({count, plural, one {# booking} other {# bookings}})",
-    "reportEstimated": "Estimated (calendar bookings without a CSV; not added to the total)",
+    "reportEstimated": "Estimated without a CSV ({count, plural, one {# booking} other {# bookings}}; not added to the total)",
+    "reportEstimatedBanner": "{count, plural, one {# Airbnb booking is} other {# Airbnb bookings are}} not in a CSV yet: shown as “Estimated”, from the recorded rent or the site’s rates and Airbnb’s default rates. Uploading the Airbnb CSV replaces them with the real figures.",
+    "estimateSource": {"booking": "recorded rent", "pageRates": "site rates"},
     "reportNote": "Separate from the website bookings: not added to their total and no referrer commission. Amounts in MXN.",
-    "reportEmailLine": "Airbnb (separate): {count, plural, one {# booking} other {# bookings}} paid out this month, net {net}."
+    "reportEmailLine": "Airbnb (separate): {count, plural, one {# booking} other {# bookings}} paid out this month, net {net}.",
+    "reportEmailEstimated": "Airbnb estimated (no CSV yet): {count, plural, one {# booking} other {# bookings}}, net approx. {net}; not added."
   }
 }

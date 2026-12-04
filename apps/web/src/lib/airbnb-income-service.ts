@@ -2,10 +2,11 @@ import 'server-only';
 // T-5742: «Ingresos Airbnb» — solo el dueño (COLLABORATOR), como el reporte mensual: el ADMIN recibe 403/404.
 // Todo se acota por ownerId = el dueño en sesión; la casa de un anuncio solo puede ser una casa suya.
 import { createHash, randomUUID } from 'node:crypto';
-import { db, airbnbImports, airbnbListingMaps, airbnbTransactions, bookings, icalFeeds, properties } from '@portal/db';
+import { db, airbnbImports, airbnbListingMaps, airbnbTransactions, bookings, icalFeeds, properties, seasonRates } from '@portal/db';
 import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { AccessError, managedProperties, requirePropertyManager, type PropertyManager } from './property-access';
 import { stayOnly } from './booking-details';
+import { quoteStay } from './stay-quote';
 import { objectBody, PanelValidationError } from './panel-validation';
 import {
   airbnbMonth, AirbnbCsvError, buildIncome, DEFAULT_RATES, centsToDecimal, decimalToCents, MAX_AIRBNB_CSV_BYTES, parseAirbnbCsv, sumCents,
@@ -108,7 +109,7 @@ const title = (row: { titleEs: string | null; titleEn: string | null; titleFr: s
 
 /** Datos de la página: ingresos por reserva y mes, anuncios con su casa, casas del dueño e importaciones. */
 export async function loadAirbnbIncome(owner: PropertyManager, today: string, rates: AirbnbRates, locale: string, estimateFrom = today) {
-  const [transactions, listings, ownProperties, imports, known] = await Promise.all([
+  const [transactions, listings, ownProperties, imports, known, seasons] = await Promise.all([
     db.select({
       payoutDate: airbnbTransactions.payoutDate, kind: airbnbTransactions.kind, typeLabel: airbnbTransactions.typeLabel,
       confirmationCode: airbnbTransactions.confirmationCode, reservationStatus: airbnbTransactions.reservationStatus,
@@ -119,7 +120,8 @@ export async function loadAirbnbIncome(owner: PropertyManager, today: string, ra
     }).from(airbnbTransactions).where(eq(airbnbTransactions.ownerId, owner.id)),
     db.select({ id: airbnbListingMaps.id, listingName: airbnbListingMaps.listingName, propertyId: airbnbListingMaps.propertyId })
       .from(airbnbListingMaps).where(eq(airbnbListingMaps.ownerId, owner.id)).orderBy(airbnbListingMaps.listingName),
-    db.select({ id: properties.id, slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr })
+    db.select({ id: properties.id, slug: properties.slug, titleEs: properties.titleEs, titleEn: properties.titleEn, titleFr: properties.titleFr,
+      weekday: properties.baseWeekdayPrice, weekend: properties.baseWeekendPrice, cleaning: properties.cleaningPrice })
       .from(properties).where(managedProperties(owner)).orderBy(properties.slug),
     db.select({ id: airbnbImports.id, filename: airbnbImports.filename, rowCount: airbnbImports.rowCount, total: airbnbImports.total, createdAt: airbnbImports.createdAt })
       .from(airbnbImports).where(eq(airbnbImports.ownerId, owner.id)).orderBy(desc(airbnbImports.createdAt)).limit(5),
@@ -129,13 +131,27 @@ export async function loadAirbnbIncome(owner: PropertyManager, today: string, ra
       .from(bookings).leftJoin(icalFeeds, eq(icalFeeds.id, bookings.icalFeedId))
       .where(and(stayOnly(), inArray(bookings.propertyId, db.select({ id: properties.id }).from(properties).where(managedProperties(owner))),
         or(isNotNull(bookings.confirmationCode), eq(icalFeeds.source, 'airbnb')))),
+    // Temporadas de sus casas: los estimados sin renta capturada se cotizan como en la página (lib/stay-quote).
+    db.select({ propertyId: seasonRates.propertyId, start: seasonRates.startDate, end: seasonRates.endDate, weekday: seasonRates.weekdayPrice,
+      weekend: seasonRates.weekendPrice, priority: seasonRates.priority })
+      .from(seasonRates).where(inArray(seasonRates.propertyId, db.select({ id: properties.id }).from(properties).where(managedProperties(owner)))),
   ]);
+  const pricing = new Map(ownProperties.map(property => [property.id, property]));
+  const quoted = (booking: (typeof known)[number]): KnownBooking => {
+    const property = pricing.get(booking.propertyId);
+    if (!property || booking.rentAmount != null || booking.cleaningCost != null) return booking as KnownBooking;
+    const rent = quoteStay(booking.startDate, booking.endDate, {
+      base: { weekday: property.weekday, weekend: property.weekend }, seasons: seasons.filter(season => season.propertyId === booking.propertyId),
+    })?.total ?? null;
+    // Tarifas en pesos enteros → centavos. Sin tarifa base no se inventa renta (queda sin importe).
+    return { ...booking, quotedRent: rent == null ? null : rent * 100, quotedCleaning: rent == null || property.cleaning == null ? null : property.cleaning * 100 } as KnownBooking;
+  };
   const stored: StoredTransaction[] = transactions.map(row => ({
     ...row, amount: decimalToCents(String(row.amount))!, serviceFee: decimalToCents(row.serviceFee), cleaningFee: decimalToCents(row.cleaningFee),
     grossEarnings: decimalToCents(row.grossEarnings), airbnbTaxes: decimalToCents(row.airbnbTaxes),
   }));
   const income = buildIncome({
-    transactions: stored, bookings: known as KnownBooking[], today, rates, estimateFrom,
+    transactions: stored, bookings: known.map(quoted), today, rates, estimateFrom,
     listingProperty: new Map(listings.map(listing => [listing.listingName, listing.propertyId])),
   });
   const propertyTitles = new Map(ownProperties.map(property => [property.id, title(property, locale)]));

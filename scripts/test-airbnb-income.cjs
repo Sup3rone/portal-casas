@@ -97,6 +97,14 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     const estimate = income.reservations.find(item => item.status === 'estimated');
     assert.equal(estimate.bookingId, 'bk-future', 'solo se estiman reservas sin CSV que no han terminado');
     assert.equal(estimate.net, 2_590_812, 'estimado con las tasas por omisión');
+    assert.equal(estimate.estimateSource, 'booking', 'con renta capturada, el estimado sale de la reserva');
+    assert.equal(estimate.gross - estimate.serviceFee + estimate.hostTax + estimate.vatWithholding + estimate.isrWithholding, estimate.net, 'el desglose estimado cuadra con su neto');
+    const quotedOnly = lib.buildIncome({ transactions: [], listingProperty: new Map(), today: '2026-12-29', rates: lib.DEFAULT_RATES,
+      bookings: [{ id: 'q', propertyId: 'pa', startDate: '2027-02-01', endDate: '2027-02-03', confirmationCode: null, rentAmount: null, cleaningCost: null, quotedRent: 400_000, quotedCleaning: 50_000 }] });
+    assert.deepEqual([quotedOnly.reservations[0].estimateSource, quotedOnly.reservations[0].gross], ['pageRates', 450_000], 'sin renta capturada: tarifas de la página');
+    const capturedWins = lib.buildIncome({ transactions: [], listingProperty: new Map(), today: '2026-12-29', rates: lib.DEFAULT_RATES,
+      bookings: [{ id: 'c', propertyId: 'pa', startDate: '2027-02-01', endDate: '2027-02-03', confirmationCode: null, rentAmount: '1000.00', cleaningCost: null, quotedRent: 400_000, quotedCleaning: 50_000 }] });
+    assert.deepEqual([capturedWins.reservations[0].estimateSource, capturedWins.reservations[0].gross], ['booking', 100_000], 'lo capturado gana a la cotización');
     assert.equal(income.reservations.length, 5);
     assert.equal(income.totals.net - income.totals.estimated, 17_087_797);
     assert.equal(income.totals.paid + income.totals.pending, 17_087_797);
@@ -191,8 +199,26 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
       .run('bk-direct', 'pa', '2026-12-10', '2026-12-12', 'manual', '5000.00', '500.00', '0.00');
     memory.prepare('INSERT INTO "Booking" ("id", "propertyId", "startDate", "endDate", "source", "icalFeedId", "icalKind") VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run('bk-airbnb-nocode', 'pa', '2026-12-05', '2026-12-07', 'ical', 'fa', 'reservation');
+    // La página es la referencia: la reserva iCal sin renta capturada se estima con las tarifas de pa (sáb 5 base 3000 + dom 6
+    // temporada 4000 + limpieza 500 = 7,500 brutos).
+    memory.prepare('UPDATE "Property" SET "baseWeekdayPrice" = 2000, "baseWeekendPrice" = 3000, "cleaningPrice" = 500 WHERE id = ?').run('pa');
+    memory.prepare('UPDATE "SeasonRate" SET "name" = ?, "startDate" = ?, "endDate" = ?, "weekdayPrice" = 3500, "weekendPrice" = 4000, "priority" = 1 WHERE id = ?')
+      .run('Navidad', '2026-12-06', '2026-12-06', 'ra');
     const manager = { id: 'a', role: 'COLLABORATOR', canPublishProperties: false };
     const december = await report.loadMonthlyReport(manager, '2026-12', null, 'es');
+    const quotedLine = december.airbnb.lines.find(line => line.status === 'estimated');
+    assert.deepEqual([quotedLine.estimateSource, quotedLine.gross, quotedLine.serviceFee, quotedLine.hostTax, quotedLine.withholdings, quotedLine.net],
+      ['pageRates', 750_000, 139_200, 120_000, -78_750, 652_050], 'estimado con tarifas de la página (base + temporada + limpieza) y tasas de Airbnb');
+    assert.deepEqual([december.airbnb.totals.count, december.airbnb.totals.estimatedCount, december.airbnb.totals.estimated], [1, 1, 652_050],
+      'el estimado se cuenta y suma aparte');
+    setLocale('es');
+    const decemberPage = await reportPage({ params: Promise.resolve({ locale: 'es' }), searchParams: Promise.resolve({ month: '2026-12' }) });
+    const banner = text(findAll(decemberPage, node => node.props?.['data-airbnb-estimated-note'] != null)[0]);
+    assert.match(banner, /1 reserva de Airbnb todavía no está en un CSV/);
+    assert.match(text(decemberPage), /Estimado · tarifas de la página/);
+    const decemberSheet = (await report.reportSheet(december, 'es')).map(row => row.cells.map(c => c && typeof c === 'object' ? c.number : c ?? '').join('|'));
+    assert.ok(decemberSheet.some(row => row.includes('Estimado (tarifas de la página)') && row.includes('|7500.00|') && row.includes('|6520.50|')), 'Excel/PDF: renglón estimado');
+    assert.ok(decemberSheet.some(row => row.startsWith('Total Airbnb (1 reserva)')), 'el total cuenta solo reservas con CSV');
     assert.deepEqual(december.groups.flatMap(group => group.lines.map(line => line.id)), ['bk-direct'], 'la tabla de la página ya no lleva reservas de Airbnb');
     assert.equal(december.totals.total, '5500.00', 'el total de la página no suma Airbnb');
     assert.deepEqual(december.airbnb.lines.map(line => [line.confirmationCode, line.status]).sort(),
@@ -224,6 +250,9 @@ const testId = (tree, id) => text(findAll(tree, node => node.props?.['data-testi
     const sent = await report.deliverMonthlyReport({ id: 'a', name: 'a' }, '2027-01', 'manual', 'es');
     assert.equal(sent.status, 'sent', JSON.stringify(sent));
     assert.match(mail.html, /Airbnb \(aparte\): 2 reservas con pago este mes/);
+    assert.doesNotMatch(mail.html, /Airbnb estimado/, 'enero no tiene estimados');
+    await report.deliverMonthlyReport({ id: 'a', name: 'a' }, '2026-12', 'manual', 'es');
+    assert.match(mail.html, /Airbnb estimado \(sin CSV todavía\): 1 reserva, neto aprox\. \$6,520\.50/);
     globalThis.__testMailer = undefined;
 
     // ——— 6. Menú: «Ingresos Airbnb» solo para el dueño ———

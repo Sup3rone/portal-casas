@@ -1438,7 +1438,7 @@
     },
     "chartTitle": "Net par mois de versement",
     "month": "Mois",
-    "chartNote": "« Payé selon la date » : Airbnb ne fournit pas de fichier des versements effectués ; un versement est compté comme payé une fois sa date passée. « Estimé » : réservations du calendrier absentes des CSV, calculées avec les taux ci-dessous.",
+    "chartNote": "« Payé selon la date » : Airbnb ne fournit pas de fichier des versements effectués ; un versement est compté comme payé une fois sa date passée. « Estimé » : réservations du calendrier absentes des CSV, calculées d’après le loyer saisi ou les tarifs du site et les taux ci-dessous.",
     "listingsTitle": "Annonces et logements",
     "listingsHelp": "Chaque annonce Airbnb est liée à l’un de vos logements.",
     "listingsPending": "{count, plural, one {# annonce n’a pas de logement attribué.} other {# annonces n’ont pas de logement attribué.}} Choisissez le logement correspondant.",
@@ -1469,8 +1469,11 @@
     "reportSection": "Airbnb · par mois de versement",
     "reportColumns": {"property": "Logement", "checkIn": "Arrivée", "checkOut": "Départ", "payout": "Date de versement", "status": "Statut", "code": "Code"},
     "reportTotal": "Total Airbnb ({count, plural, one {# réservation} other {# réservations}})",
-    "reportEstimated": "Estimé (réservations du calendrier sans CSV ; non ajouté au total)",
+    "reportEstimated": "Estimé sans CSV ({count, plural, one {# réservation} other {# réservations}} ; non ajouté au total)",
+    "reportEstimatedBanner": "{count, plural, one {# réservation Airbnb n’est pas encore} other {# réservations Airbnb ne sont pas encore}} dans un CSV : elles apparaissent comme « Estimé », d’après le loyer saisi ou les tarifs du site et les taux Airbnb par défaut. Importer le CSV Airbnb les remplace par les montants réels.",
+    "estimateSource": {"booking": "loyer saisi", "pageRates": "tarifs du site"},
     "reportNote": "À part des réservations du site : non ajoutées à leur total et sans commission de parrain. Montants en MXN.",
-    "reportEmailLine": "Airbnb (à part) : {count, plural, one {# réservation} other {# réservations}} versées ce mois-ci, net {net}."
+    "reportEmailLine": "Airbnb (à part) : {count, plural, one {# réservation} other {# réservations}} versées ce mois-ci, net {net}.",
+    "reportEmailEstimated": "Airbnb estimé (pas encore de CSV) : {count, plural, one {# réservation} other {# réservations}}, net approx. {net} ; non ajouté."
   }
 }

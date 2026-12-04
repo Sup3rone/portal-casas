@@ -122,11 +122,11 @@ export default async function AirbnbIncomePage({ params, searchParams }: {
                 {(item.propertyId && propertyTitles.get(item.propertyId)) || item.listingName || t('unassigned')}{item.confirmationCode ? ` · ${item.confirmationCode}` : ''}</span></td>
             <td className="p-2 break-words">{item.guestName ?? '—'}</td>
             <td className="p-2 whitespace-nowrap">{day(item.payoutDate)}
-              <span className={`mt-1 block w-fit rounded px-1 text-xs ${badge[item.status]}`}>{t(`status.${item.status}`)}</span></td>
+              <span className={`mt-1 block w-fit rounded px-1 text-xs ${badge[item.status]}`}>{t(`status.${item.status}`)}{item.estimateSource ? ` · ${t(`estimateSource.${item.estimateSource}`)}` : ''}</span></td>
             <td className={num}>{cell(item.gross)}</td>
             <td className={num}>{item.serviceFee == null ? '—' : cell(-item.serviceFee)}</td>
-            <td className={num}>{item.status === 'estimated' ? '—' : cell(item.hostTax)}</td>
-            <td className={num}>{item.status === 'estimated' ? '—' : cell(item.vatWithholding + item.isrWithholding)}</td>
+            <td className={num}>{item.net == null ? '—' : cell(item.hostTax)}</td>
+            <td className={num}>{item.net == null ? '—' : cell(item.vatWithholding + item.isrWithholding)}</td>
             <td className={`${num} font-semibold`}>{cell(item.net)}</td>
           </tr>)}</tbody>
         </table></div>

@@ -1437,7 +1437,7 @@
     },
     "chartTitle": "Neto por mes de pago",
     "month": "Mes",
-    "chartNote": "«Pagado según fecha»: Airbnb no da un archivo de pagos hechos, así que se da por pagado cuando su fecha de pago ya pasó. «Estimado»: reservas del calendario que aún no aparecen en un CSV, calculadas con las tasas de abajo.",
+    "chartNote": "«Pagado según fecha»: Airbnb no da un archivo de pagos hechos, así que se da por pagado cuando su fecha de pago ya pasó. «Estimado»: reservas del calendario que aún no aparecen en un CSV, calculadas con la renta capturada o las tarifas de la página y las tasas de abajo.",
     "listingsTitle": "Anuncios y casas",
     "listingsHelp": "Cada anuncio de Airbnb está ligado a una de tus casas.",
     "listingsPending": "{count, plural, one {# anuncio no tiene casa asignada.} other {# anuncios no tienen casa asignada.}} Elige a qué casa corresponde.",
@@ -1468,8 +1468,11 @@
     "reportSection": "Airbnb · por mes de pago",
     "reportColumns": {"property": "Casa", "checkIn": "Entrada", "checkOut": "Salida", "payout": "Fecha de pago", "status": "Estado", "code": "Código"},
     "reportTotal": "Total Airbnb ({count, plural, one {# reserva} other {# reservas}})",
-    "reportEstimated": "Estimado (reservas del calendario sin CSV; no se suma al total)",
+    "reportEstimated": "Estimado sin CSV ({count, plural, one {# reserva} other {# reservas}}; no se suma al total)",
+    "reportEstimatedBanner": "{count, plural, one {# reserva de Airbnb todavía no está} other {# reservas de Airbnb todavía no están}} en un CSV: salen como «Estimado», con la renta capturada o las tarifas de la página y las tasas de Airbnb por omisión. Al subir el CSV de Airbnb se cambian por las cifras reales.",
+    "estimateSource": {"booking": "renta capturada", "pageRates": "tarifas de la página"},
     "reportNote": "Aparte de las reservas de la página: no se suman a su total ni llevan comisión de referidor. Importes en MXN.",
-    "reportEmailLine": "Airbnb (aparte): {count, plural, one {# reserva} other {# reservas}} con pago este mes, neto {net}."
+    "reportEmailLine": "Airbnb (aparte): {count, plural, one {# reserva} other {# reservas}} con pago este mes, neto {net}.",
+    "reportEmailEstimated": "Airbnb estimado (sin CSV todavía): {count, plural, one {# reserva} other {# reservas}}, neto aprox. {net}; no se suma."
   }
 }

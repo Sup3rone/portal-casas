@@ -111,14 +111,15 @@ async function airbnbSheetRows(airbnb: AirbnbMonthReport, locale: string): Promi
       a('reportColumns.status'), a('columns.guest'), a('reportColumns.code'), a('columns.gross'), a('columns.serviceFee'), a('columns.hostTax'),
       a('columns.withholdings'), a('columns.net'), ''] }];
   for (const line of airbnb.lines) {
-    const estimated = line.status === 'estimated';
-    rows.push({ cells: [line.propertyTitle ?? a('unassigned'), line.startDate ?? '', line.endDate ?? '', line.payoutDate, a(`status.${line.status}`),
+    const noAmount = line.net == null;
+    const status = a(`status.${line.status}`) + (line.estimateSource ? ` (${a(`estimateSource.${line.estimateSource}`)})` : '');
+    rows.push({ cells: [line.propertyTitle ?? a('unassigned'), line.startDate ?? '', line.endDate ?? '', line.payoutDate, status,
       line.guestName ?? '', line.confirmationCode ?? '', cents(line.gross), cents(line.serviceFee == null ? null : -line.serviceFee),
-      estimated ? null : cents(line.hostTax), estimated ? null : cents(line.withholdings), cents(line.net), null] });
+      noAmount ? null : cents(line.hostTax), noAmount ? null : cents(line.withholdings), cents(line.net), null] });
   }
   rows.push({ bold: true, cells: [a('reportTotal', { count: airbnb.totals.count }), '', '', '', '', '', '', cents(airbnb.totals.gross), cents(-airbnb.totals.serviceFee),
     cents(airbnb.totals.hostTax), cents(airbnb.totals.withholdings), cents(airbnb.totals.net), null] });
-  if (airbnb.totals.estimated) rows.push({ cells: [a('reportEstimated'), '', '', '', '', '', '', null, null, null, null, cents(airbnb.totals.estimated), null] });
+  if (airbnb.totals.estimatedCount) rows.push({ cells: [a('reportEstimated', { count: airbnb.totals.estimatedCount }), '', '', '', '', '', '', null, null, null, null, cents(airbnb.totals.estimated), null] });
   return rows;
 }
 const REPORT_WIDTHS = [32, 12, 12, 9, 34, 24, 22, 14, 12, 12, 14, 10, 14];
@@ -209,8 +210,10 @@ export async function deliverMonthlyReport(owner: { id: string; name: string | n
         + `<p>${html(t('emailTotals', { count: bookingCount, total: formatMoney(report.totals.total, locale), commission: formatMoney(report.totals.commission, locale) }))}</p>`
         + expenseLine
         // T-5742: Airbnb aparte de las reservas de la página.
-        + (report.airbnb?.lines.length ? `<p>${html((await getTranslations({ locale, namespace: 'airbnbIncome' }))('reportEmailLine', {
+        + (report.airbnb?.totals.count ? `<p>${html((await getTranslations({ locale, namespace: 'airbnbIncome' }))('reportEmailLine', {
           count: report.airbnb.totals.count, net: formatMoney(centsToDecimal(report.airbnb.totals.net), locale) }))}</p>` : '')
+        + (report.airbnb?.totals.estimatedCount ? `<p>${html((await getTranslations({ locale, namespace: 'airbnbIncome' }))('reportEmailEstimated', {
+          count: report.airbnb.totals.estimatedCount, net: formatMoney(centsToDecimal(report.airbnb.totals.estimated), locale) }))}</p>` : '')
         + `<p style="color:#666;font-size:13px">${html(t('emailFooter'))}</p></div>`,
       attachments,
     });

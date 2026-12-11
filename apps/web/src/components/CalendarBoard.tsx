@@ -65,6 +65,20 @@ export function stayNights(booking: { start: string; end: string }) {
 }
 function iso(d: Date) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function bookingDelDia(bs: Booking[], id: string, day: string) { return bs.find(b => b.propertyId === id && day >= b.start && day < b.end); }
+/**
+ * Varias ocupaciones en el mismo día (p. ej. un apartado del portal y, encima, las mismas fechas bloqueadas en Airbnb):
+ * se pinta la que dice quién. Primero lo que registra el portal, al final el «no disponible» de la plataforma.
+ * La tarjeta las lista todas, en este mismo orden.
+ */
+const DAY_PRIORITY: Record<string, number> = { manual: 0, airbnb: 1, google: 1, external: 1, hold: 2, host: 3, cleaning: 4, platformBlock: 5 };
+export function byDayPriority(a: Booking, b: Booking) { return (DAY_PRIORITY[origin(a)] ?? 9) - (DAY_PRIORITY[origin(b)] ?? 9); }
+/** Tramos seguidos de la misma ocupación dentro del mes (columna 2 = día 1): así dos barras nunca se enciman. */
+function dayRuns(winners: (Booking | undefined)[]) {
+  const runs: { booking: Booking; column: number; span: number }[] = [];
+  winners.forEach((booking, i) => { if (!booking) return; const last = runs[runs.length - 1];
+    if (last && last.booking === booking && last.column + last.span === i + 2) last.span++; else runs.push({ booking, column: i + 2, span: 1 }); });
+  return runs;
+}
 const monthKey = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 const removalKey = (b: Booking) => b.blockId ?? b.id;
 const dayKey = (id: string, day: string) => id + '|' + day;
@@ -111,7 +125,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   const [removed, setRemoved] = useState<string[]>([]);
   const [legendOpen, setLegendOpen] = useState(false);
   const [today, setToday] = useState('');
-  const visibleBookings = bookings.filter(b => !isRemovableBlock(b) || !removed.includes(removalKey(b)!));
+  const visibleBookings = bookings.filter(b => !isRemovableBlock(b) || !removed.includes(removalKey(b)!)).sort(byDayPriority);
   const formatDate = (day: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(day + 'T12:00:00'));
   const longDate = (day: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(day + 'T12:00:00'));
   const isStay = (b: Booking) => isCleaningNoticeBooking(b);
@@ -127,7 +141,6 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   }
   const year = month.getFullYear(), mes = month.getMonth();
   const days = Array.from({ length: new Date(year, mes + 1, 0).getDate() }, (_, i) => new Date(year, mes, i + 1));
-  const monthStart = iso(days[0]), monthEnd = iso(new Date(year, mes + 1, 1));
   // Ajuste de fechas (11-dic): columnas visibles, hoy marcado y fines de semana más claros. «Hoy» llega del cliente (BoardEffects).
   const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
   const weekday = (d: Date) => new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(d);
@@ -139,9 +152,9 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   const currentMonth = monthKey(base) === monthKey(month);
   const legendLabel = (source: string) => t(source === 'host' ? 'hostOrigin' : source === 'external' ? 'externalOrigin' : source === 'manual' ? 'directOrigin' : source === 'cleaning' ? 'cleaningOrigin' : source === 'platformBlock' ? 'externalBlock' : source);
   // Etiqueta de la barra: primero QUIÉN (huésped o cliente del apartado); si no se sabe, el tipo.
-  const barLabel = (b: Booking) => { const o = origin(b); return o === 'hold' ? (b.holdFor ? t('heldFor', { name: b.holdFor }) : t('barHold')) : o === 'manual' ? (b.guestName || t('directOrigin')) : o === 'cleaning' ? t('barCleaning') : o === 'platformBlock' ? t('barBlock') : o === 'host' ? t('barHost') : isStay(b) && b.guestName ? b.guestName : o === 'external' ? t('barExternal') : t(o); };
+  // En la barra el nombre va primero: si el tramo es corto y se recorta, lo que se pierde es el tipo, no quién.
+  const barLabel = (b: Booking) => { const o = origin(b); return o === 'hold' ? (b.holdFor ? t('barHeldFor', { name: b.holdFor }) : t('barHold')) : o === 'manual' ? (b.guestName || t('directOrigin')) : o === 'cleaning' ? t('barCleaning') : o === 'platformBlock' ? t('barBlock') : o === 'host' ? t('barHost') : isStay(b) && b.guestName ? b.guestName : o === 'external' ? t('barExternal') : t(o); };
   const propertyName = (id: string) => { const p = propiedades.find(x => x.id === id); return p ? (p.title ?? p.slug) : id; };
-  const occupiedNights = (id: string) => days.filter(d => bookingDelDia(visibleBookings, id, iso(d))).length;
   const grid = { gridTemplateColumns: `var(--name-col) repeat(${days.length}, minmax(var(--day-col), 1fr))` };
   // T-5704 (revisión en celular): días de 40 px en escritorio y 44 px en pantallas táctiles (vertical u horizontal);
   // en pantallas angostas la columna del nombre se encoge para que quepan más días.
@@ -236,14 +249,14 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
             <div className={'mx-auto flex h-7 w-7 items-center justify-center rounded-full text-base font-bold ' + (isToday ? 'bg-[#173440] text-white dark:bg-[#c6d8de] dark:text-[#173440]' : 'text-gray-900 dark:text-gray-100')}>{d.getDate()}{isToday && <span className="sr-only"> · {t('today')}</span>}</div>
           </div>; })}
         </div>
-        {propiedades.map(p => { const nights = occupiedNights(p.id); return <div key={p.id} className={gridVars + ' relative items-center border-b py-1.5 last:border-b-0 dark:border-gray-700'} style={grid}>
+        {propiedades.map(p => { const winners = days.map(d => bookingDelDia(visibleBookings, p.id, iso(d))), nights = winners.filter(Boolean).length; return <div key={p.id} className={gridVars + ' relative items-center border-b py-1.5 last:border-b-0 dark:border-gray-700'} style={grid}>
           <div className="sticky left-0 z-20 row-start-1 min-w-0 self-stretch bg-white px-3 py-1 dark:bg-gray-900" style={{ gridColumn: 1 }}>
             <h3 className="line-clamp-2 text-base font-bold leading-tight" title={p.title ?? p.slug}>{p.title ?? p.slug}</h3>
             <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-300 sm:text-sm"><span className="sm:hidden" aria-hidden="true">{t('occupiedShort', { count: nights, total: days.length })}</span><span className="max-sm:sr-only">{t('occupiedNights', { count: nights, total: days.length })}</span></p>
             <span aria-hidden="true" className="mt-1 block h-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"><span className="block h-full rounded-full bg-[#654838] dark:bg-[#e5c4ad]" style={{ width: Math.round(nights / days.length * 100) + '%' }} /></span>
           </div>
           {days.map((d, i) => {
-            const day = iso(d), booking = bookingDelDia(visibleBookings, p.id, day);
+            const day = iso(d), booking = winners[i];
             const source = booking ? origin(booking) : undefined;
             const tooltip = booking ? description(booking) : t('free');
             const selected = selection?.id === p.id && day >= selection.start && day <= (selection.end || selection.start);
@@ -257,8 +270,8 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
               style={{ gridColumn: i + 2, gridRow: 1, ...(frame ? { boxShadow: frame.boxShadow } : {}), ...(open ? { filter: 'brightness(0.9) saturate(1.35)' } : {}) }} data-stay-start={frame?.first || undefined} data-stay-end={frame?.last || undefined}
               className={'h-14 min-w-0 ' + (frame ? frame.rounded + ' cursor-pointer ' : 'rounded-sm ') + (booking ? (SOURCE_STYLE[source || ''] || 'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100') : selected ? 'bg-green-700 ring-2 ring-green-500' : free + (day === today ? ' ring-2 ring-inset ring-[#3d6878] dark:ring-[#c6d8de]' : ''))} />;
           })}
-          {visibleBookings.filter(b => b.propertyId === p.id).map((b, i) => { const seg = monthSegment(b, monthStart, monthEnd); if (!seg || seg.span < 2) return null;
-            return <div key={'bar-' + (removalKey(b) || i)} aria-hidden="true" className={'pointer-events-none z-10 w-0 min-w-full truncate px-2 text-sm font-bold ' + SOURCE_STYLE[origin(b)].split(' ').filter(c => c.includes('text-')).join(' ')} style={{ gridColumn: `${seg.column} / span ${seg.span}`, gridRow: 1 }}>{barLabel(b)}</div>; })}
+          {dayRuns(winners).map(({ booking: b, ...seg }) => { if (seg.span < 2) return null;
+            return <div key={'bar-' + (removalKey(b) || '') + '-' + seg.column} aria-hidden="true" className={'pointer-events-none z-10 w-0 min-w-full truncate px-2 text-sm font-bold ' + SOURCE_STYLE[origin(b)].split(' ').filter(c => c.includes('text-')).join(' ')} style={{ gridColumn: `${seg.column} / span ${seg.span}`, gridRow: 1 }}>{barLabel(b)}</div>; })}
         </div>; })}
       </div>
     </div>}

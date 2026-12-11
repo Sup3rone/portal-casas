@@ -610,6 +610,7 @@
     "holdOrigin": "Held by a seller",
     "heldFor": "Held for {name}",
     "barHold": "Held",
+    "barHeldFor": "{name} (held)",
     "blockedBy": "Blocked by {name}",
     "selectionRange": "From {start} to {end} · {count, plural, one {# night} other {# nights}}",
     "selectionStart": "From {start}. Now tap the check-out day.",

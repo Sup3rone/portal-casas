@@ -611,6 +611,7 @@
     "holdOrigin": "Réservé par un vendeur",
     "heldFor": "Réservé pour {name}",
     "barHold": "Réservé",
+    "barHeldFor": "{name} (réservé)",
     "blockedBy": "Bloqué par {name}",
     "selectionRange": "Du {start} au {end} · {count, plural, one {# nuit} other {# nuits}}",
     "selectionStart": "À partir du {start}. Touchez maintenant le jour de départ.",

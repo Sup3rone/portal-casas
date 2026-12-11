@@ -610,6 +610,7 @@
     "holdOrigin": "Apartado por un vendedor",
     "heldFor": "Apartado para {name}",
     "barHold": "Apartado",
+    "barHeldFor": "{name} (apartado)",
     "blockedBy": "Bloqueado por {name}",
     "selectionRange": "Del {start} al {end} · {count, plural, one {# noche} other {# noches}}",
     "selectionStart": "Desde el {start}. Ahora toca el día de salida.",

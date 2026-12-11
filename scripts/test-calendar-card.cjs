@@ -128,6 +128,35 @@ const remove = (id, blockId) => route.DELETE(new Request('http://localhost/test'
       insert('BlockDate', { id: 'bd-manual', propertyId: 'pa', startDate: '2027-08-01', endDate: '2027-08-04', createdBy: 'a', createdAt: '2027-07-20 10:00:00' });
     }
     assert.equal(memory.prepare('SELECT count(*) n FROM Message WHERE id = ?').get('m-hold').n, 1, 'Quitar un apartado no borra su consulta');
-    console.log('OK tarjeta del calendario: huésped por consulta/cuenta/CSV de Airbnb (solo del dueño), vendedor nunca como huésped, sin adivinar entre dos consultas, bloqueos con autor y cliente, DELETE de BlockDate con permisos, es/en/fr.');
+
+    // Solape: lo que registra el portal (apartado, reserva) gana al «no disponible» de la plataforma, que no dice quién.
+    {
+      locale = 'es';
+      const t = JSON.parse(fs.readFileSync('apps/web/messages/es.json', 'utf8')).occupationCalendar;
+      const platform = { id: 'ab-block', propertyId: 'pa', start: '2027-12-17', end: '2028-01-03', source: 'airbnb', icalKind: 'block', guestName: null };
+      const hold = { blockId: 'bd-felix', propertyId: 'pa', start: '2027-12-20', end: '2027-12-23', source: 'manual', icalKind: null, guestName: null, manualBlock: true, hold: true, holdFor: 'Cliente de Félix', blockedBy: 'Félix Vendedor' };
+      const board = (bookings, day) => { hooks = {}; index = 0; Board({ propiedades, bookings }); hooks[0] = new Date(2027, 11, 1); if (day) hooks[4] = { id: 'pa', day }; index = 0; return Board({ propiedades, bookings }); };
+      const label = (tree, day) => find(tree, n => n.type === 'button' && n.props['aria-label']?.startsWith(day + ' ·'))[0].props['aria-label'];
+      const barsOf = tree => find(tree, n => n.type === 'div' && n.props['aria-hidden'] === 'true' && String(n.props.style?.gridColumn || '').includes('span'))
+        .map(n => [n.props.style.gridColumn, renderToStaticMarkup(n).replace(/<[^>]+>/g, '')]);
+      const held = t.heldFor.replace('{name}', 'Cliente de Félix'), heldBar = t.barHeldFor.replace('{name}', 'Cliente de Félix');
+      for (const order of [[platform, hold], [hold, platform]]) {
+        const tree = board(order);
+        assert.ok(label(tree, '2027-12-21').includes('Cliente de Félix'), 'El día solapado muestra el apartado, no el bloqueo de la plataforma');
+        assert.ok(label(tree, '2027-12-18').includes(t.externalBlock) && label(tree, '2027-12-24').includes(t.externalBlock), 'Fuera del solape sigue el bloqueo de la plataforma');
+        // Las barras no se enciman: tres tramos seguidos (17–19 plataforma, 20–22 apartado, 23–31 plataforma).
+        assert.deepEqual(barsOf(tree), [['18 / span 3', t.barBlock], ['21 / span 3', heldBar], ['24 / span 9', t.barBlock]]);
+        const html = renderToStaticMarkup(find(board(order, '2027-12-21'), n => n.props?.role === 'dialog')[0]);
+        assert.ok(html.includes(held) && html.includes(t.externalBlock) && html.indexOf(held) < html.indexOf(t.externalBlock), 'La tarjeta lista los dos, el apartado primero');
+      }
+      // Mismas fechas exactas (el caso reportado): una sola barra, la del apartado.
+      const same = board([platform, { ...hold, start: platform.start, end: platform.end }]);
+      assert.deepEqual(barsOf(same), [['18 / span 15', heldBar]]);
+      // Una reserva directa con nombre también gana al bloqueo de la plataforma.
+      const direct = board([platform, { id: 'r-direct', propertyId: 'pa', start: '2027-12-26', end: '2027-12-29', source: 'manual', icalKind: null, guestName: 'Rosa Directa' }]);
+      assert.ok(label(direct, '2027-12-27').includes('Rosa Directa'));
+      assert.deepEqual(barsOf(direct).map(b => b[1]), [t.barBlock, 'Rosa Directa', t.barBlock]);
+    }
+    console.log('OK tarjeta del calendario: el portal gana al bloqueo de la plataforma en el mismo día, huésped por consulta/cuenta/CSV de Airbnb (solo del dueño), vendedor nunca como huésped, sin adivinar entre dos consultas, bloqueos con autor y cliente, DELETE de BlockDate con permisos, es/en/fr.');
   } finally { global.fetch = nativeFetch; global.window = nativeWindow; memory.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -531,7 +531,7 @@
   },
   "occupationCalendar": {
     "cleaningOrigin": "Cleaning / preparation (inferred from the platform)",
-    "externalBlock": "Blocked on the platform (iCal), no guest",
+    "externalBlock": "Blocked on the platform (iCal)",
     "directOrigin": "Direct booking",
     "hostOrigin": "Blocked by the owner",
     "externalOrigin": "External source (iCal)",
@@ -578,7 +578,7 @@
     "legendMore": "Show {count} more types",
     "legendLess": "Show fewer types",
     "barCleaning": "Cleaning",
-    "barBlock": "Blocked, no guest",
+    "barBlock": "Blocked on the platform",
     "barHost": "Block",
     "barExternal": "External",
     "syncFailed": "Could not sync {source} for {property}.",
@@ -612,7 +612,8 @@
     "barHold": "Held",
     "blockedBy": "Blocked by {name}",
     "selectionRange": "From {start} to {end} · {count, plural, one {# night} other {# nights}}",
-    "selectionStart": "From {start}. Now tap the check-out day."
+    "selectionStart": "From {start}. Now tap the check-out day.",
+    "platformBlockNote": "The platform only reports these dates as unavailable: it does not say why or who is staying. It may be a manual block or a booking made elsewhere."
   },
   "photoUpload": {
     "queueProgress": "File {current} of {total}: {name}",

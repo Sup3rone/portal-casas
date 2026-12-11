@@ -22,7 +22,7 @@ const SOURCE_STYLE: Record<string, string> = {
   google: 'bg-[#d6d2e2] text-[#2a2540] [--stay-frame:#5e5680] dark:bg-[#37324a] dark:text-[#e8e4f2] dark:[--stay-frame:#d6d2e2]',
   host: 'bg-[#e6d6b2] text-[#3d2f12] [--stay-frame:#8a6a2a] dark:bg-[#4d3d1c] dark:text-[#f3e6c8] dark:[--stay-frame:#e6d6b2]',
   external: 'bg-[#d9d6cf] text-[#2b2a27] [--stay-frame:#6b675e] dark:bg-[#3d3c38] dark:text-[#ecebe7] dark:[--stay-frame:#d9d6cf]',
-  // Bloqueo sin huésped: gris neutro Y rayado (no se distingue solo por color, WCAG 1.4.1).
+  // Bloqueo de la plataforma (no se sabe si hay huésped): gris neutro Y rayado (no se distingue solo por color, WCAG 1.4.1).
   platformBlock: 'bg-[repeating-linear-gradient(135deg,#e4e1da_0_6px,#d8d4cb_6px_12px)] text-[#3a3833] [--stay-frame:#7a756a] dark:bg-[repeating-linear-gradient(135deg,#34332f_0_6px,#3d3c37_6px_12px)] dark:text-[#ecebe7] dark:[--stay-frame:#d9d6cf]',
 };
 // Un apartado del vendedor es un bloqueo del portal: mismo color que el bloqueo manual, otro texto.
@@ -282,7 +282,9 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
                 : b.guestName || (b.source === 'airbnb' ? t('airbnbGuest') : t('noGuestName'));
               const typeLabel = kind === 'hold' ? t('holdOrigin') : kind === 'host' ? t('blocked') : legendLabel(kind);
               const note = b.guestSource === 'inquiry' ? t('guestFromInquiry') : b.guestSource === 'airbnb' ? t('guestFromAirbnb')
-                : stay && !b.guestName && b.source === 'airbnb' ? t('airbnbNameUnknown') : null;
+                : stay && !b.guestName && b.source === 'airbnb' ? t('airbnbNameUnknown')
+                // Un «no disponible» de la plataforma no prueba que no haya huésped: se dice lo que se sabe.
+                : kind === 'platformBlock' ? t('platformBlockNote') : null;
               const href = stay && p.cleaningWhatsapp ? cleaningNoticeHref(p.cleaningWhatsapp, t('cleaningNoticeMessage', { property: p.title || p.slug, location: propertyLocation(p) || '—', start: noticeDate(b.start, locale), end: noticeDate(b.end, locale) })) : null;
               const rows: [string, string][] = [[t(stay ? 'checkIn' : 'blockFrom'), longDate(b.start)], [t(stay ? 'checkOut' : 'blockUntil'), longDate(b.end)], [t('nightsLabel'), t('nights', { count: nights })],
                 ...(b.confirmationCode ? [[t('confirmationCode'), b.confirmationCode] as [string, string]] : []),

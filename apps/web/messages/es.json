@@ -531,7 +531,7 @@
   },
   "occupationCalendar": {
     "cleaningOrigin": "Limpieza / preparación (deducido de la plataforma)",
-    "externalBlock": "Bloqueado en la plataforma (iCal), sin huésped",
+    "externalBlock": "Bloqueado en la plataforma (iCal)",
     "directOrigin": "Reserva directa",
     "hostOrigin": "Bloqueado por la propietaria",
     "externalOrigin": "Origen externo (iCal)",
@@ -578,7 +578,7 @@
     "legendMore": "Ver otros {count} tipos",
     "legendLess": "Ver menos tipos",
     "barCleaning": "Limpieza",
-    "barBlock": "Bloqueado sin huésped",
+    "barBlock": "Bloqueado en la plataforma",
     "barHost": "Bloqueo",
     "barExternal": "Externo",
     "syncFailed": "No se pudo sincronizar {source} de {property}.",
@@ -612,7 +612,8 @@
     "barHold": "Apartado",
     "blockedBy": "Bloqueado por {name}",
     "selectionRange": "Del {start} al {end} · {count, plural, one {# noche} other {# noches}}",
-    "selectionStart": "Desde el {start}. Ahora toca el día de salida."
+    "selectionStart": "Desde el {start}. Ahora toca el día de salida.",
+    "platformBlockNote": "La plataforma solo avisa que estas fechas no están disponibles: no dice el motivo ni quién las ocupa. Puede ser un bloqueo manual o una renta hecha por fuera."
   },
   "photoUpload": {
     "queueProgress": "Archivo {current} de {total}: {name}",

@@ -532,7 +532,7 @@
   },
   "occupationCalendar": {
     "cleaningOrigin": "Ménage / préparation (déduit de la plateforme)",
-    "externalBlock": "Bloqué sur la plateforme (iCal), sans voyageur",
+    "externalBlock": "Bloqué sur la plateforme (iCal)",
     "directOrigin": "Réservation directe",
     "hostOrigin": "Bloqué par la propriétaire",
     "externalOrigin": "Source externe (iCal)",
@@ -579,7 +579,7 @@
     "legendMore": "Voir {count} autres types",
     "legendLess": "Voir moins de types",
     "barCleaning": "Ménage",
-    "barBlock": "Bloqué, sans voyageur",
+    "barBlock": "Bloqué sur la plateforme",
     "barHost": "Blocage",
     "barExternal": "Externe",
     "syncFailed": "Impossible de synchroniser {source} pour {property}.",
@@ -613,7 +613,8 @@
     "barHold": "Réservé",
     "blockedBy": "Bloqué par {name}",
     "selectionRange": "Du {start} au {end} · {count, plural, one {# nuit} other {# nuits}}",
-    "selectionStart": "À partir du {start}. Touchez maintenant le jour de départ."
+    "selectionStart": "À partir du {start}. Touchez maintenant le jour de départ.",
+    "platformBlockNote": "La plateforme indique seulement que ces dates ne sont pas disponibles : ni le motif ni l’occupant. Il peut s’agir d’un blocage manuel ou d’une location faite ailleurs."
   },
   "photoUpload": {
     "queueProgress": "Fichier {current} sur {total} : {name}",

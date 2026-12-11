@@ -76,12 +76,19 @@ const find = (node, predicate, out = []) => { if (!node || typeof node !== 'obje
       legendButton.props.onClick();
       tree = render({ feedAlerts: [] }); html = renderToStaticMarkup(tree);
       assert.equal(swatches(tree).length, 7, locale + ': leyenda completa'); assert.ok(html.includes(t.legendLess));
-      // El detalle sigue funcionando y sale bajo la línea de tiempo con el nombre de la casa.
+      // El detalle es una tarjeta emergente (diálogo) con el nombre de la casa, fechas y noches.
       find(render(), n => n.type === 'button' && n.props['aria-label']?.startsWith('2026-12-24 ·'))[0].props.onClick();
       tree = render();
-      const tooltip = find(tree, n => n.props?.role === 'tooltip')[0];
-      assert.equal(tooltip.props.id, 'calendar-info-pa');
-      assert.ok(renderToStaticMarkup(tree).includes('Aria Ocean'));
+      const card = find(tree, n => n.props?.role === 'dialog')[0];
+      assert.equal(card.props.id, 'calendar-card');
+      const cardHtml = renderToStaticMarkup(card);
+      assert.ok(cardHtml.includes('Aria Ocean') && cardHtml.includes(t.checkIn) && cardHtml.includes(t.checkOut), locale + ': tarjeta con casa y fechas');
+      assert.ok(cardHtml.includes(t.airbnbGuest) && cardHtml.includes(t.airbnbNameUnknown), locale + ': Airbnb sin nombre lo dice');
+      // Mes: selector para saltar y «Hoy» (apagado en el mes actual).
+      const picker = find(tree, n => n.type === 'select')[0];
+      assert.equal(picker.props.value, '2026-12'); picker.props.onChange({ target: { value: '2027-02' } });
+      tree = render(); assert.equal(find(tree, n => n.type === 'button' && /^2027-02-\d{2} · /.test(n.props['aria-label'] || '')).length, 56, locale + ': febrero 2027, 28 días × 2 casas');
+      assert.equal(find(tree, n => n.props?.role === 'dialog').length, 0, locale + ': cambiar de mes cierra la tarjeta');
     }
     // El botón Sincronizar ya no usa rojo/rosa.
     assert.ok(!/bg-rose-|text-rose-/.test(fs.readFileSync('apps/web/src/components/CalendarBoard.tsx', 'utf8')));

@@ -25,13 +25,15 @@ const SOURCE_STYLE: Record<string, string> = {
  * T-5677: marco por estancia. Cada día ocupado lleva borde arriba/abajo; el de entrada, borde izquierdo grueso y
  * el de la última noche, borde derecho grueso (y sus esquinas redondeadas). Así dos estancias seguidas del mismo
  * color se leen como bloques separados.
+ * Ajuste de fechas (11-dic): los días intermedios llevan una raya fina a la izquierda para contar las noches.
  */
 export function stayFrame(booking: { start: string; end: string }, day: string) {
   const next = new Date(day + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
   const first = day === booking.start, last = next.toISOString().slice(0, 10) === booking.end;
   const color = 'var(--stay-frame, rgba(0,0,0,0.5))';
   const boxShadow = [`inset 0 2px 0 ${color}`, `inset 0 -2px 0 ${color}`,
-    ...(first ? [`inset 5px 0 0 ${color}`] : []), ...(last ? [`inset -5px 0 0 ${color}`] : [])].join(', ');
+    ...(first ? [`inset 5px 0 0 ${color}`] : [`inset 1px 0 0 color-mix(in srgb, ${color} 45%, transparent)`]),
+    ...(last ? [`inset -5px 0 0 ${color}`] : [])].join(', ');
   const rounded = first && last ? 'rounded-lg' : first ? 'rounded-l-lg rounded-r-none' : last ? 'rounded-r-lg rounded-l-none' : 'rounded-none';
   return { first, last, boxShadow, rounded };
 }
@@ -70,6 +72,9 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   const year=month.getFullYear(), mes=month.getMonth();
   const days=Array.from({length:new Date(year,mes+1,0).getDate()},(_,i)=>new Date(year,mes,i+1));
   const monthStart=iso(days[0]), monthEnd=iso(new Date(year,mes+1,1));
+  // Ajuste de fechas (11-dic): columnas visibles, hoy marcado y fines de semana más claros.
+  const today=iso(new Date());
+  const isWeekend=(d:Date)=>d.getDay()===0||d.getDay()===6;
   const weekday=(d:Date)=>new Intl.DateTimeFormat(locale,{weekday:'narrow'}).format(d);
   const legendLabel=(source:string)=>t(source==='host'?'hostOrigin':source==='external'?'externalOrigin':source==='manual'?'directOrigin':source==='cleaning'?'cleaningOrigin':source==='platformBlock'?'externalBlock':source);
   const barLabel=(b:Booking)=>{const o=origin(b);return o==='manual'?(b.guestName||t('directOrigin')):o==='cleaning'?t('barCleaning'):o==='platformBlock'?t('barBlock'):o==='host'?t('barHost'):o==='external'?t('barExternal'):t(o);};
@@ -141,7 +146,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
       <div className="min-w-max">
         <div className={gridVars+' border-b text-center text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300'} style={grid}>
           <div className="sticky left-0 z-20 bg-white px-3 py-2 text-left font-bold dark:bg-gray-900">{t('property')}</div>
-          {days.map(d=><div key={iso(d)} className={'py-2 leading-tight '+(d.getDay()===0||d.getDay()===6?'bg-gray-100 dark:bg-gray-800':'')}><div>{weekday(d)}</div><div className="text-base font-bold text-gray-900 dark:text-gray-100">{d.getDate()}</div></div>)}
+          {days.map(d=>{const isToday=iso(d)===today;return <div key={iso(d)} aria-current={isToday?'date':undefined} className={'border-l border-gray-200 py-2 leading-tight dark:border-gray-700 '+(isWeekend(d)?'bg-[#ebe7df] dark:bg-gray-800':'')}><div className={isWeekend(d)?'font-semibold text-gray-800 dark:text-gray-100':''}>{weekday(d)}</div><div className={'mx-auto flex h-7 w-7 items-center justify-center rounded-full text-base font-bold '+(isToday?'bg-[#173440] text-white dark:bg-[#c6d8de] dark:text-[#173440]':'text-gray-900 dark:text-gray-100')}>{d.getDate()}</div></div>;})}
         </div>
         {propiedades.map(p=><div key={p.id} className={gridVars+' relative items-center border-b py-1.5 last:border-b-0 dark:border-gray-700'} style={grid}>
           <div className="sticky left-0 z-20 row-start-1 min-w-0 self-stretch bg-white px-3 py-1 dark:bg-gray-900" style={{gridColumn:1}}>
@@ -161,7 +166,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
               onKeyDown={event=>{if(event.key==='Escape')setDetail(null);}}
               onClick={()=>{if(booking)setDetail({id:p.id,day});else if(!busy)choose(p.id,day);}}
               style={{gridColumn:i+2,gridRow:1,...(frame?{boxShadow:frame.boxShadow}:{})}} data-stay-start={frame?.first||undefined} data-stay-end={frame?.last||undefined}
-              className={'h-14 min-w-0 '+(frame?frame.rounded+' ':'rounded-md ')+(booking?(SOURCE_STYLE[source||'']||'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100'):selected?'bg-green-700 ring-2 ring-green-500':(d.getDay()===0||d.getDay()===6?'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800':'bg-gray-50 hover:bg-gray-200 dark:bg-gray-950'))}/>;
+              className={'h-14 min-w-0 '+(frame?frame.rounded+' ':'rounded-sm ')+(booking?(SOURCE_STYLE[source||'']||'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100'):selected?'bg-green-700 ring-2 ring-green-500':('border border-gray-200 dark:border-gray-700 '+(isWeekend(d)?'bg-[#ebe7df] hover:bg-gray-300 dark:bg-gray-800':'bg-white hover:bg-gray-200 dark:bg-gray-950')+(day===today?' ring-2 ring-inset ring-[#3d6878] dark:ring-[#c6d8de]':'')))}/>;
           })}
           {visibleBookings.filter(b=>b.propertyId===p.id).map((b,i)=>{const seg=monthSegment(b,monthStart,monthEnd);if(!seg||seg.span<2)return null;
             return <div key={'bar-'+(b.id||i)} aria-hidden="true" className={'pointer-events-none z-10 truncate px-2 text-sm font-bold '+SOURCE_STYLE[origin(b)].split(' ').filter(c=>c.includes('text-')).join(' ')} style={{gridColumn:`${seg.column} / span ${seg.span}`,gridRow:1}}>{barLabel(b)}</div>;})}

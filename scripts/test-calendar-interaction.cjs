@@ -47,11 +47,14 @@ async function main() {
       assert.ok(html.includes(day===1?t.directOrigin:day===13?t.hostOrigin:t.externalOrigin));
       assert.equal(calls.length,0);
     }
-    dayButton(render(),4).props.onMouseEnter();
-    let tree=render();assert.ok(find(tree,n=>n.props?.role==='tooltip'));
-    assert.equal(dayButton(tree,4).props['aria-describedby'],'calendar-info-pa');
-    dayButton(tree,4).props.onKeyDown({key:'Escape'});assert.equal(find(render(),n=>n.props?.role==='tooltip'),undefined);
-    dayButton(render(),4).props.onFocus();assert.ok(unlockButton(render()));
+    // La tarjeta abre con clic (o Enter), no al pasar el cursor; Escape la cierra.
+    assert.equal(dayButton(render(),4).props.onMouseEnter,undefined);
+    dayButton(render(),4).props.onClick();
+    let tree=render();assert.ok(find(tree,n=>n.props?.role==='dialog'));
+    assert.equal(dayButton(tree,4).props['aria-expanded'],true);assert.equal(dayButton(tree,5).props['aria-expanded'],false);
+    assert.equal(dayButton(tree,20).props['aria-haspopup'],undefined);
+    dayButton(tree,4).props.onKeyDown({key:'Escape'});assert.equal(find(render(),n=>n.props?.role==='dialog'),undefined);
+    dayButton(render(),4).props.onClick();assert.ok(unlockButton(render()));
     await unlockButton(render()).props.onClick();assert.equal(calls.length,0); // Cancelar no elimina.
     memory.prepare('INSERT INTO Booking (id,propertyId,startDate,endDate,source) VALUES (?,?,?,?,?)').run('host','pa',date(4),date(6),'host-block');
     confirmed=true;await unlockButton(render()).props.onClick();tree=render();
@@ -69,6 +72,6 @@ async function main() {
   assert.ok(renderToStaticMarkup(failedTree).includes(messages.unlockError));
   assert.ok(dayButton(failedTree,4).props['aria-label'].includes(messages.hostOrigin));
   assert.equal(unlockButton(failedTree).props.disabled,false);assert.equal(refreshes,3);
-  console.log('OK calendario: hover/foco/touch, fechas/origen es/en/fr, Escape, confirmación, solo host-block eliminable y grilla actualizada sin recarga.');
+  console.log('OK calendario: tarjeta con clic, fechas/origen es/en/fr, Escape, confirmación, solo bloqueos eliminables y grilla actualizada sin recarga.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{global.fetch=nativeFetch;global.window=nativeWindow;memory.close();});

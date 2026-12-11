@@ -261,7 +261,7 @@ const findAll = (node, predicate, out = []) => {
     // T-5706: la lista de reservas salió de Consultas (ahora Bandeja) y vive en /panel/reservas, con su enlace al desglose.
     assert.ok(!fs.readFileSync('apps/web/src/app/[locale]/panel/bandeja/page.tsx', 'utf8').includes('bookings'));
     assert.match(fs.readFileSync('apps/web/src/app/[locale]/panel/reservas/page.tsx', 'utf8'), /\/panel\/reservas\/\$\{row\.id\}/);
-    assert.match(fs.readFileSync('apps/web/src/components/CalendarBoard.tsx', 'utf8'), /isCleaningNoticeBooking\(b\)&&b\.id\)\.map\(b=>\s*<a key=\{'detail-'/);
+    assert.match(fs.readFileSync('apps/web/src/components/CalendarBoard.tsx', 'utf8'), /isCleaningNoticeBooking\(b\)&&b\.id&&<a key=\{'detail-'/);
     const es = Object.keys(JSON.parse(fs.readFileSync('apps/web/messages/es.json', 'utf8')).bookingDetail).sort();
     for (const lang of ['en', 'fr']) assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(`apps/web/messages/${lang}.json`, 'utf8')).bookingDetail).sort(), es, lang);
     console.log('OK desglose de reserva: comisión a centavos, validación ≥ 0, permisos, legacy vacío, nada público.');

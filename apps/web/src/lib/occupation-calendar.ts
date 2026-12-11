@@ -1,24 +1,107 @@
 import 'server-only';
-import { db, properties, bookings, users, blockDates, icalFeeds } from '@portal/db';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { db, properties, bookings, users, blockDates, icalFeeds, messages, partners, airbnbTransactions } from '@portal/db';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { AccessError, managedProperties, managedResource, type PropertyManager } from './property-access';
 import { dateRange, objectBody, PanelValidationError } from './panel-validation';
 
+/**
+ * Una fila del calendario. Reservas (Booking) y bloqueos (BlockDate) viajan juntos.
+ * guestName = quién rentó, y guestSource = de dónde salió ese nombre:
+ *  - 'inquiry': de la consulta que se confirmó (la ligada por referido o, si no hay liga, la ÚNICA consulta de esa casa
+ *    con esas mismas fechas; con dos candidatas distintas no se adivina);
+ *  - 'account': de la cuenta del huésped;
+ *  - 'airbnb': del CSV de cobros que subió el dueño (Airbnb no manda el nombre en el .ics).
+ * Una reserva confirmada desde un «Apartar» lleva en guestUserId al vendedor, no al huésped: ese nombre sale en
+ * registeredBy y nunca como huésped.
+ */
+export type CalendarEntry = {
+  id?: string; propertyId: string; start: string; end: string; source: string; icalKind: string | null;
+  guestName: string | null; guestSource: 'inquiry' | 'account' | 'airbnb' | null;
+  confirmationCode: string | null; referredBy: string | null; registeredBy: string | null;
+  manualBlock: boolean; ownBlock: boolean;
+  /** Bloqueo de BlockDate: su id (para quitarlo), quién lo puso, y para quién se apartó si salió de «Apartar». */
+  blockId?: string; blockedBy: string | null; hold: boolean; holdFor: string | null; createdAt: string | null;
+};
+
+const STAFF = new Set(['ADMIN', 'COLLABORATOR', 'DESIGNER']);
+const clean = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
+const stamp = (value: unknown) => { const date = value ? new Date(value as string | Date) : null; return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null; };
+
 export async function occupationCalendar(manager: PropertyManager, locale: string) {
   const title = locale === 'en' ? properties.titleEn : locale === 'fr' ? properties.titleFr : properties.titleEs;
-  const [propiedades, reservations, blocks, failedFeeds] = await Promise.all([
+  const [propiedades, reservations, blocks, failedFeeds, airbnbGuests] = await Promise.all([
     db.select({ id: properties.id, slug: properties.slug, title, cleaningWhatsapp: properties.cleaningWhatsapp, state: properties.state, destinationCity: properties.destinationCity, city: properties.city }).from(properties).where(managedProperties(manager)).orderBy(asc(properties.slug)),
-    db.select({ id: bookings.id, propertyId: bookings.propertyId, start: bookings.startDate, end: bookings.endDate, source: bookings.source, icalKind: bookings.icalKind, guestName: users.name })
-      .from(bookings).leftJoin(users, eq(bookings.guestUserId, users.id)).where(managedResource(bookings.propertyId, manager)),
-    db.select().from(blockDates).where(managedResource(blockDates.propertyId, manager)),
+    db.select({ id: bookings.id, propertyId: bookings.propertyId, start: bookings.startDate, end: bookings.endDate, source: bookings.source, icalKind: bookings.icalKind,
+      confirmationCode: bookings.confirmationCode, accountName: users.name, accountRole: users.role, inquiryName: messages.name, referredBy: partners.name })
+      .from(bookings).leftJoin(users, eq(bookings.guestUserId, users.id)).leftJoin(messages, eq(bookings.referralMessageId, messages.id))
+      .leftJoin(partners, eq(bookings.referredByPartnerId, partners.id)).where(managedResource(bookings.propertyId, manager)),
+    db.select({ id: blockDates.id, propertyId: blockDates.propertyId, start: blockDates.startDate, end: blockDates.endDate, createdBy: blockDates.createdBy,
+      createdAt: blockDates.createdAt, messageId: blockDates.messageId, creatorName: users.name, holdFor: messages.name })
+      .from(blockDates).leftJoin(users, eq(blockDates.createdBy, users.id)).leftJoin(messages, eq(blockDates.messageId, messages.id))
+      .where(managedResource(blockDates.propertyId, manager)),
     // T-5704 (Airbnb F3): calendarios externos cuya última sincronización falló. Nunca la URL (lleva el token del feed).
     db.select({ propertyId: icalFeeds.propertyId, source: icalFeeds.source, error: icalFeeds.lastError, lastSyncedAt: icalFeeds.lastSyncedAt })
       .from(icalFeeds).where(and(isNotNull(icalFeeds.lastError), managedResource(icalFeeds.propertyId, manager))).orderBy(asc(icalFeeds.propertyId)),
+    // Nombres de huéspedes de Airbnb: solo los del CSV del propio dueño (T-5742: ese CSV es privado suyo; el ADMIN no lo lee).
+    manager.role === 'COLLABORATOR' ? db.select({ code: airbnbTransactions.confirmationCode, name: airbnbTransactions.guestName }).from(airbnbTransactions)
+      .where(and(eq(airbnbTransactions.ownerId, manager.id), eq(airbnbTransactions.kind, 'reservation'),
+        isNotNull(airbnbTransactions.confirmationCode), isNotNull(airbnbTransactions.guestName))) : [],
   ]);
   const feedAlerts = failedFeeds.map(row => ({ propertyId: row.propertyId, source: row.source, error: row.error as string,
     lastSyncedAt: row.lastSyncedAt ? new Date(row.lastSyncedAt).toISOString() : null }));
-  return { propiedades, feedAlerts, bookings: [...reservations.map(row => ({ ...row, manualBlock: row.source === 'host-block', ownBlock: false })),
-    ...blocks.map(row => ({ propertyId: row.propertyId, start: row.startDate, end: row.endDate, source: 'manual', icalKind: null, guestName: null, manualBlock: true, ownBlock: row.createdBy === manager.id }))] };
+  const airbnbName = new Map(airbnbGuests.map(row => [row.code as string, clean(row.name)]));
+
+  // Reservas directas sin consulta ligada ni cuenta de huésped: se busca la consulta de esa casa con esas mismas fechas.
+  const direct = (row: typeof reservations[number]) => row.source === 'manual';
+  const isGuestAccount = (row: typeof reservations[number]) => !!clean(row.accountName) && !STAFF.has(String(row.accountRole));
+  const orphans = reservations.filter(row => direct(row) && !clean(row.inquiryName) && !isGuestAccount(row));
+  // Por casa y fechas: nombres distintos (sin contar mayúsculas) → cómo lo escribió la persona.
+  const byDates = new Map<string, Map<string, string>>();
+  if (orphans.length) {
+    const candidates = await db.select({ propertyId: messages.propertyId, start: messages.startDate, end: messages.endDate, name: messages.name }).from(messages)
+      .where(and(inArray(messages.propertyId, [...new Set(orphans.map(row => row.propertyId))]), managedResource(messages.propertyId, manager),
+        isNotNull(messages.startDate), isNotNull(messages.endDate)));
+    for (const row of candidates) {
+      const name = clean(row.name), key = `${row.propertyId}|${row.start}|${row.end}`;
+      if (!name) continue;
+      const names = byDates.get(key) ?? new Map<string, string>();
+      if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+      byDates.set(key, names);
+    }
+  }
+  /** Solo si UNA persona preguntó por esas fechas en esa casa; con dos distintas no se adivina. */
+  const sameDates = (row: typeof reservations[number]) => {
+    const names = byDates.get(`${row.propertyId}|${row.start}|${row.end}`);
+    return names?.size === 1 ? [...names.values()][0] : null;
+  };
+
+  const stays: CalendarEntry[] = reservations.map(row => {
+    const block = row.source === 'host-block';
+    let guestName: string | null = null, guestSource: CalendarEntry['guestSource'] = null;
+    if (direct(row)) {
+      const inquiry = clean(row.inquiryName) ?? (isGuestAccount(row) ? null : sameDates(row));
+      if (inquiry) { guestName = inquiry; guestSource = 'inquiry'; }
+      else if (isGuestAccount(row)) { guestName = clean(row.accountName); guestSource = 'account'; }
+    } else if (!block && row.confirmationCode && airbnbName.get(row.confirmationCode)) {
+      guestName = airbnbName.get(row.confirmationCode)!; guestSource = 'airbnb';
+    }
+    return { id: row.id, propertyId: row.propertyId, start: row.start, end: row.end, source: row.source, icalKind: row.icalKind ?? null,
+      guestName, guestSource, confirmationCode: block ? null : row.confirmationCode ?? null, referredBy: clean(row.referredBy),
+      registeredBy: direct(row) && !isGuestAccount(row) ? clean(row.accountName) : null,
+      manualBlock: block, ownBlock: false, blockedBy: null, hold: false, holdFor: null, createdAt: null };
+  });
+  const blocked: CalendarEntry[] = blocks.map(row => ({ blockId: row.id, propertyId: row.propertyId, start: row.start, end: row.end, source: 'manual', icalKind: null,
+    guestName: null, guestSource: null, confirmationCode: null, referredBy: null, registeredBy: null, manualBlock: true, ownBlock: row.createdBy === manager.id,
+    blockedBy: clean(row.creatorName), hold: !!row.messageId, holdFor: row.messageId ? clean(row.holdFor) : null, createdAt: stamp(row.createdAt) }));
+  return { propiedades, feedAlerts, bookings: [...stays, ...blocked] };
+}
+
+/** Quita un bloqueo de BlockDate (manual o apartado) de una casa que gestiona quien lo pide. La consulta del apartado queda. */
+export async function deleteCalendarBlock(propertyId: string, blockId: string, manager: PropertyManager) {
+  const removed = await db.delete(blockDates)
+    .where(and(eq(blockDates.id, blockId), eq(blockDates.propertyId, propertyId), managedResource(blockDates.propertyId, manager)))
+    .returning({ id: blockDates.id });
+  if (!removed.length) throw new AccessError(404);
 }
 
 export async function createCalendarBlock(id: string, input: unknown, manager: PropertyManager) {

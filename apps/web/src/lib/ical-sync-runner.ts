@@ -136,8 +136,11 @@ export async function syncFeed(feed: Feed, scope: SQL, timeoutMs = FEED_TIMEOUT_
     where "icalFeedId" = ${feed.id} and "propertyId" = ${feed.propertyId}
       and ${absent} and ${releasable}
       and exists (select 1 from ${properties} inner join ${icalFeeds} on ${eq(icalFeeds.propertyId, properties.id)} where ${guard})
-    returning "id"
+    returning "id", "startDate", "endDate"
   `);
+  // Sync Airbnb, fase B: rastro de cada fecha liberada (sin URL ni datos del huésped), para saber por qué se liberó.
+  if (removed.rows.length) console.log('iCal retirado', JSON.stringify({ feedId: feed.id, propertyId: feed.propertyId,
+    bookings: (removed.rows as { id: string; startDate: unknown; endDate: unknown }[]).map(row => ({ id: row.id, start: String(row.startDate).slice(0, 10), end: String(row.endDate).slice(0, 10) })) }));
   const [held] = (await db.execute(sql`
     select count(*) as "n" from "Booking" where "icalFeedId" = ${feed.id} and "propertyId" = ${feed.propertyId} and ${absent}
   `)).rows as { n: number | string }[];

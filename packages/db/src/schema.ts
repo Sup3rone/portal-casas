@@ -184,6 +184,11 @@ export const bookings = pgTable('Booking', {
   icalKind: text('icalKind').$type<'reservation' | 'block' | 'cleaning'>(),
   // T-5677: código de confirmación sacado del enlace de la reserva (nunca se guarda el enlace ni el teléfono).
   confirmationCode: text('confirmationCode'),
+  // Sync Airbnb, fase C: quién rentó cuando ningún dato lo dice (bloqueo de Airbnb, reserva directa sin cuenta).
+  // 'manual' = lo anotó quien gestiona la casa y gana sobre lo deducido; 'csv'/'email' quedan para fases siguientes.
+  // El sync iCal no toca estas columnas; si Airbnb quita la fila, el nombre se va con ella (no retiene fechas).
+  guestName: text('guestName'),
+  guestNameSource: text('guestNameSource').$type<'manual' | 'csv' | 'email'>(),
   // T-4736: copiada de la consulta al confirmar la reserva; null = sin atribución.
   referredByPartnerId: text('referredByPartnerId').references(() => partners.id, { onDelete: 'restrict' }),
   referralLinkId: text('referralLinkId').references(() => referralLinks.id, { onDelete: 'restrict' }),
@@ -216,6 +221,9 @@ export const blockDates = pgTable('BlockDate', {
   // T-5209: consulta que originó el bloqueo («Apartar» del vendedor); null = bloqueo manual. Sin FK, como
   // Booking.referralMessageId. La exclusión «BlockDate_no_overlap» (btree_gist) vive en scripts/sql/blockdate-hold.sql.
   messageId: text('messageId'),
+  // Sync Airbnb, fase C: quién rentó (p. ej. un bloqueo manual por una renta hecha por fuera). Ver Booking.guestName.
+  guestName: text('guestName'),
+  guestNameSource: text('guestNameSource').$type<'manual' | 'csv' | 'email'>(),
 }, table => [
   check('BlockDate_range_check', sql`${table.endDate} > ${table.startDate}`),
   index('BlockDate_property_dates_idx').on(table.propertyId, table.startDate, table.endDate),

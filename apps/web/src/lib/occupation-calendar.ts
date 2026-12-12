@@ -16,7 +16,7 @@ import { dateRange, objectBody, PanelValidationError } from './panel-validation'
  */
 export type CalendarEntry = {
   id?: string; propertyId: string; start: string; end: string; source: string; icalKind: string | null;
-  guestName: string | null; guestSource: 'inquiry' | 'account' | 'airbnb' | null;
+  guestName: string | null; guestSource: 'manual' | 'inquiry' | 'account' | 'airbnb' | null;
   confirmationCode: string | null; referredBy: string | null; registeredBy: string | null;
   manualBlock: boolean; ownBlock: boolean;
   /** Bloqueo de BlockDate: su id (para quitarlo), quién lo puso, y para quién se apartó si salió de «Apartar». */
@@ -32,11 +32,11 @@ export async function occupationCalendar(manager: PropertyManager, locale: strin
   const [propiedades, reservations, blocks, failedFeeds, airbnbGuests] = await Promise.all([
     db.select({ id: properties.id, slug: properties.slug, title, cleaningWhatsapp: properties.cleaningWhatsapp, state: properties.state, destinationCity: properties.destinationCity, city: properties.city }).from(properties).where(managedProperties(manager)).orderBy(asc(properties.slug)),
     db.select({ id: bookings.id, propertyId: bookings.propertyId, start: bookings.startDate, end: bookings.endDate, source: bookings.source, icalKind: bookings.icalKind,
-      confirmationCode: bookings.confirmationCode, accountName: users.name, accountRole: users.role, inquiryName: messages.name, referredBy: partners.name })
+      confirmationCode: bookings.confirmationCode, notedName: bookings.guestName, accountName: users.name, accountRole: users.role, inquiryName: messages.name, referredBy: partners.name })
       .from(bookings).leftJoin(users, eq(bookings.guestUserId, users.id)).leftJoin(messages, eq(bookings.referralMessageId, messages.id))
       .leftJoin(partners, eq(bookings.referredByPartnerId, partners.id)).where(managedResource(bookings.propertyId, manager)),
     db.select({ id: blockDates.id, propertyId: blockDates.propertyId, start: blockDates.startDate, end: blockDates.endDate, createdBy: blockDates.createdBy,
-      createdAt: blockDates.createdAt, messageId: blockDates.messageId, creatorName: users.name, holdFor: messages.name })
+      createdAt: blockDates.createdAt, messageId: blockDates.messageId, creatorName: users.name, holdFor: messages.name, notedName: blockDates.guestName })
       .from(blockDates).leftJoin(users, eq(blockDates.createdBy, users.id)).leftJoin(messages, eq(blockDates.messageId, messages.id))
       .where(managedResource(blockDates.propertyId, manager)),
     // T-5704 (Airbnb F3): calendarios externos cuya última sincronización falló. Nunca la URL (lleva el token del feed).
@@ -78,7 +78,9 @@ export async function occupationCalendar(manager: PropertyManager, locale: strin
   const stays: CalendarEntry[] = reservations.map(row => {
     const block = row.source === 'host-block';
     let guestName: string | null = null, guestSource: CalendarEntry['guestSource'] = null;
-    if (direct(row)) {
+    // Sync Airbnb, fase C: lo que anotó a mano quien gestiona la casa gana sobre cualquier nombre deducido.
+    if (clean(row.notedName)) { guestName = clean(row.notedName); guestSource = 'manual'; }
+    else if (direct(row)) {
       const inquiry = clean(row.inquiryName) ?? (isGuestAccount(row) ? null : sameDates(row));
       if (inquiry) { guestName = inquiry; guestSource = 'inquiry'; }
       else if (isGuestAccount(row)) { guestName = clean(row.accountName); guestSource = 'account'; }
@@ -91,9 +93,32 @@ export async function occupationCalendar(manager: PropertyManager, locale: strin
       manualBlock: block, ownBlock: false, blockedBy: null, hold: false, holdFor: null, createdAt: null };
   });
   const blocked: CalendarEntry[] = blocks.map(row => ({ blockId: row.id, propertyId: row.propertyId, start: row.start, end: row.end, source: 'manual', icalKind: null,
-    guestName: null, guestSource: null, confirmationCode: null, referredBy: null, registeredBy: null, manualBlock: true, ownBlock: row.createdBy === manager.id,
+    guestName: clean(row.notedName), guestSource: clean(row.notedName) ? 'manual' as const : null, confirmationCode: null, referredBy: null, registeredBy: null, manualBlock: true, ownBlock: row.createdBy === manager.id,
     blockedBy: clean(row.creatorName), hold: !!row.messageId, holdFor: row.messageId ? clean(row.holdFor) : null, createdAt: stamp(row.createdAt) }));
   return { propiedades, feedAlerts, bookings: [...stays, ...blocked] };
+}
+
+export const GUEST_NAME_MAX = 80;
+/**
+ * Sync Airbnb, fase C: «Anotar quién rentó» desde la tarjeta del calendario. `{ bookingId | blockId, name }`;
+ * nombre vacío o null lo quita. Solo filas de una casa que gestiona quien lo pide (404 si no). El nombre es texto
+ * libre de una línea (sin caracteres de control), hasta GUEST_NAME_MAX.
+ */
+export async function setCalendarGuestName(propertyId: string, input: unknown, manager: PropertyManager) {
+  const body = objectBody(input);
+  if (Object.keys(body).some(key => !['bookingId', 'blockId', 'name'].includes(key))) throw new PanelValidationError('validation');
+  const bookingId = typeof body.bookingId === 'string' && body.bookingId ? body.bookingId : null;
+  const blockId = typeof body.blockId === 'string' && body.blockId ? body.blockId : null;
+  if (!bookingId === !blockId) throw new PanelValidationError('validation');
+  if (body.name !== null && body.name !== undefined && typeof body.name !== 'string') throw new PanelValidationError('validation');
+  const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+  if (name.length > GUEST_NAME_MAX || /[\u0000-\u001f\u007f]/.test(name)) throw new PanelValidationError('validation');
+  const value = name ? { guestName: name, guestNameSource: 'manual' as const } : { guestName: null, guestNameSource: null };
+  const updated = bookingId
+    ? await db.update(bookings).set(value).where(and(eq(bookings.id, bookingId), eq(bookings.propertyId, propertyId), managedResource(bookings.propertyId, manager))).returning({ id: bookings.id })
+    : await db.update(blockDates).set(value).where(and(eq(blockDates.id, blockId!), eq(blockDates.propertyId, propertyId), managedResource(blockDates.propertyId, manager))).returning({ id: blockDates.id });
+  if (!updated.length) throw new AccessError(404);
+  return { guestName: value.guestName };
 }
 
 /** Quita un bloqueo de BlockDate (manual o apartado) de una casa que gestiona quien lo pide. La consulta del apartado queda. */

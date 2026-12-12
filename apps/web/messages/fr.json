@@ -615,7 +615,17 @@
     "blockedBy": "Bloqué par {name}",
     "selectionRange": "Du {start} au {end} · {count, plural, one {# nuit} other {# nuits}}",
     "selectionStart": "À partir du {start}. Touchez maintenant le jour de départ.",
-    "platformBlockNote": "La plateforme indique seulement que ces dates ne sont pas disponibles : ni le motif ni l’occupant. Il peut s’agir d’un blocage manuel ou d’une location faite ailleurs."
+    "platformBlockNote": "La plateforme indique seulement que ces dates ne sont pas disponibles : ni le motif ni l’occupant. Il peut s’agir d’un blocage manuel ou d’une location faite ailleurs.",
+    "annotateGuest": "Noter qui a loué",
+    "editGuest": "Changer le nom",
+    "guestNameLabel": "Nom de qui a loué",
+    "saveGuest": "Enregistrer",
+    "cancelGuest": "Annuler",
+    "removeGuest": "Retirer le nom",
+    "guestNoted": "Noté à la main dans le portail.",
+    "guestSaved": "Nom enregistré.",
+    "guestRemoved": "Nom retiré.",
+    "guestNameInvalid": "Saisissez un nom sur une ligne, de 80 caractères maximum."
   },
   "photoUpload": {
     "queueProgress": "Fichier {current} sur {total} : {name}",

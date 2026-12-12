@@ -614,17 +614,7 @@
     "blockedBy": "Bloqueado por {name}",
     "selectionRange": "Del {start} al {end} · {count, plural, one {# noche} other {# noches}}",
     "selectionStart": "Desde el {start}. Ahora toca el día de salida.",
-    "platformBlockNote": "La plataforma solo avisa que estas fechas no están disponibles: no dice el motivo ni quién las ocupa. Puede ser un bloqueo manual o una renta hecha por fuera.",
-    "annotateGuest": "Anotar quién rentó",
-    "editGuest": "Cambiar nombre",
-    "guestNameLabel": "Nombre de quien rentó",
-    "saveGuest": "Guardar",
-    "cancelGuest": "Cancelar",
-    "removeGuest": "Quitar nombre",
-    "guestNoted": "Anotado a mano en el portal.",
-    "guestSaved": "Nombre guardado.",
-    "guestRemoved": "Nombre quitado.",
-    "guestNameInvalid": "Escribe un nombre de una línea, de hasta 80 caracteres."
+    "platformBlockNote": "La plataforma solo avisa que estas fechas no están disponibles: no dice el motivo ni quién las ocupa. Puede ser un bloqueo manual o una renta hecha por fuera."
   },
   "photoUpload": {
     "queueProgress": "Archivo {current} de {total}: {name}",

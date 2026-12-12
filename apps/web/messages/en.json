@@ -614,17 +614,7 @@
     "blockedBy": "Blocked by {name}",
     "selectionRange": "From {start} to {end} · {count, plural, one {# night} other {# nights}}",
     "selectionStart": "From {start}. Now tap the check-out day.",
-    "platformBlockNote": "The platform only reports these dates as unavailable: it does not say why or who is staying. It may be a manual block or a booking made elsewhere.",
-    "annotateGuest": "Note who rented",
-    "editGuest": "Change name",
-    "guestNameLabel": "Name of who rented",
-    "saveGuest": "Save",
-    "cancelGuest": "Cancel",
-    "removeGuest": "Remove name",
-    "guestNoted": "Noted by hand in the portal.",
-    "guestSaved": "Name saved.",
-    "guestRemoved": "Name removed.",
-    "guestNameInvalid": "Type a one-line name of up to 80 characters."
+    "platformBlockNote": "The platform only reports these dates as unavailable: it does not say why or who is staying. It may be a manual block or a booking made elsewhere."
   },
   "photoUpload": {
     "queueProgress": "File {current} of {total}: {name}",

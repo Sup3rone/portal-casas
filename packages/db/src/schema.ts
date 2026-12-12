@@ -229,6 +229,18 @@ export const blockDates = pgTable('BlockDate', {
   index('BlockDate_property_dates_idx').on(table.propertyId, table.startDate, table.endDate),
 ]);
 
+// Sync Airbnb, fase A (docs/PROPUESTA-AIRBNB-SYNC.md): enlace .ics del calendario del portal para que Airbnb lo
+// importe. Tabla aparte, no columna de Property: así el token nunca sale en las lecturas de la casa completa y nada de
+// lo existente depende de que este SQL ya esté aplicado. Una fila por casa; borrarla desactiva el enlace.
+export const calendarExports = pgTable('CalendarExport', {
+  propertyId: text('propertyId').primaryKey().references(() => properties.id, { onDelete: 'cascade' }),
+  token: text('token').notNull(),
+  createdBy: text('createdBy').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  // Última vez que alguien (Airbnb) descargó el enlace: confirma que quedó conectado.
+  lastFetchedAt: timestamp('lastFetchedAt', { withTimezone: true }),
+}, table => [uniqueIndex('CalendarExport_token_unique').on(table.token)]);
+
 export const seasonRates = pgTable('SeasonRate', {
   id: text('id').primaryKey(),
   propertyId: text('propertyId').notNull().references(() => properties.id, { onDelete: 'cascade' }),

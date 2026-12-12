@@ -106,7 +106,9 @@ for (const name of ['users', 'properties', 'messages', 'bookings', 'seasonRates'
   // T-5248: gastos y mantenimientos (el reporte mensual y la página de reporte también los leen).
   'expenseTypes', 'recurringExpenses', 'expenseEntries', 'maintenances', 'expenseAttachments',
   // T-5742: ingresos de Airbnb (el reporte mensual también los lee).
-  'airbnbImports', 'airbnbListingMaps', 'airbnbTransactions']) {
+  'airbnbImports', 'airbnbListingMaps', 'airbnbTransactions',
+  // Sync Airbnb, fase A: enlace del calendario del portal.
+  'calendarExports']) {
   const config = getTableConfig(schema[name]);
   memory.exec(`CREATE TABLE "${config.name}" (${config.columns.map(column => {
     const numeric = /integer|boolean|double/.test(column.getSQLType());
@@ -122,6 +124,7 @@ memory.exec('CREATE UNIQUE INDEX "Booking_referralMessageId_unique" ON "Booking"
 memory.exec('CREATE UNIQUE INDEX "AirbnbImport_owner_hash_unique" ON "AirbnbImport" ("ownerId", "contentHash")');
 memory.exec('CREATE UNIQUE INDEX "AirbnbListingMap_owner_listing_unique" ON "AirbnbListingMap" ("ownerId", "listingName")');
 memory.exec('CREATE UNIQUE INDEX "AirbnbTransaction_owner_rowKey_unique" ON "AirbnbTransaction" ("ownerId", "rowKey")');
+memory.exec('CREATE UNIQUE INDEX "CalendarExport_token_unique" ON "CalendarExport" ("token")');
 const client = { query: async (query, values, options) => {
   queryLog.push(query);
   const bindings = [];

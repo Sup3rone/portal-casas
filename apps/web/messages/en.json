@@ -978,6 +978,30 @@
       "EMPTY_FEED": "the calendar arrived empty; if it is still empty on a sync 30 minutes or more later, future dates will be released"
     }
   },
+  "calendarExport": {
+    "title": "Portal calendar for Airbnb",
+    "intro": "Paste this link in Airbnb so whatever you hold or block here is also blocked there. Nobody has to block dates by hand in Airbnb, and the portal calendar keeps showing who has the dates.",
+    "privacy": "Airbnb only receives the occupied dates: no names, phone numbers or reasons. Anything that came from Airbnb is not sent back to it.",
+    "empty": "This property has no link yet.",
+    "create": "Create link",
+    "created": "Link created. Paste it in Airbnb.",
+    "link": "Link for Airbnb",
+    "step1": "In Airbnb, open Calendar and choose this listing.",
+    "step2": "Under Availability, find “Connect calendars” and then “Import calendar”.",
+    "step3": "Paste the link, give it a name (for example “ALIA portal”) and save.",
+    "copy": "Copy link",
+    "copied": "Link copied.",
+    "copyFailed": "Could not copy: select the link and copy it by hand.",
+    "lastFetched": "Link last read: {when}.",
+    "neverFetched": "Nobody has read it yet.",
+    "delay": "Airbnb reads it again roughly every 3 hours: a new block may take a while to show there.",
+    "regenerate": "Change link",
+    "confirmRegenerate": "The current link will stop working and you will need to paste the new one in Airbnb. Continue?",
+    "regenerated": "Link changed. Paste the new one in Airbnb and remove the old one.",
+    "disable": "Turn off",
+    "confirmDisable": "Airbnb will stop receiving the portal blocks. Remove the calendar in Airbnb too. Continue?",
+    "disabled": "Link turned off. Remove it in Airbnb too."
+  },
   "about": {
     "heroEyebrow": "ALIA FOR RENT",
     "heroTitleFallback": "About us",

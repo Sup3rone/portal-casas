@@ -237,3 +237,14 @@ Rediseño del calendario del panel según el lienzo «Alia for Rent — Rediseñ
   - El CSS oculta el riel en su sitio si el hueco existe (`body:has(#panel-side-slot)`), para que no salte antes de acoplarse.
   - `PanelNavActive` ignora los enlaces del hueco, que son anclas de la propia página.
   - Las filas tienen el estilo del menú: nombre, interruptor y flechas. En pantallas táctiles los objetivos son de 44 px. Revisado en el Samsung en vertical: 0 de 27 objetivos pequeños y sin desborde.
+
+## Sync Airbnb, fase A: el portal exporta su calendario — 11 dic 2026
+
+Plan y razones: `docs/PROPUESTA-AIRBNB-SYNC.md`. Hasta ahora el portal solo **leía** Airbnb; lo que se apartaba o bloqueaba en el portal no llegaba allá, y si alguien lo bloqueaba a mano en Airbnb volvía por iCal como «Bloqueado en la plataforma», sin nombre.
+
+- **`GET /api/calendar/<token>.ics`**: VEVENT de día completo para `BlockDate` (bloqueos y apartados) y `Booking` sin feed con origen `manual` o `host-block`, que no hayan terminado. Nunca lo que vino de un iCal (eco), ni otros orígenes (lista blanca). `SUMMARY:Not available`, sin nombres ni teléfonos. UID estable por fila, `DTEND` exclusivo, CRLF y líneas plegadas a 75. Error de base → 503 con `Retry-After`, nunca vacío.
+- **Token**: 192 bits en la tabla `CalendarExport` (una fila por casa), cambiable y revocable desde la ficha («Calendario del portal para Airbnb»). Solo ADMIN o el colaborador que gestiona la casa.
+- **SQL**: `scripts/sql/calendar-export.sql` (tabla nueva, aditiva). Sin aplicarlo, la ficha oculta la sección y la ruta responde 503; lo demás no cambia.
+- **Piloto**: crear el enlace en una casa, pegarlo en Airbnb (Calendario → Disponibilidad → Conectar calendarios → Importar), crear un bloqueo de prueba a futuro, confirmar que aparece en Airbnb (hasta ~3 h) y que la ficha muestra «Última lectura del enlace» con una hora posterior a la creación, y quitarlo.
+- Pruebas: `scripts/test-calendar-export.cjs`.
+- No cubierto: si Airbnb devuelve como «Not available» en su propio `.ics` lo que importó del portal (eco). El calendario del panel ya pinta primero lo propio (PR #63), así que no esconde el nombre.

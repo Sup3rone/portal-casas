@@ -13,6 +13,8 @@ import ResourceEditor from '@/components/panel/ResourceEditor';
 import AvailabilityEditor from '@/components/panel/AvailabilityEditor';
 import IcalFeedsEditor from '@/components/panel/IcalFeedsEditor';
 import { listIcalFeeds } from '@/lib/ical-feeds';
+import CalendarExportEditor from '@/components/panel/CalendarExportEditor';
+import { calendarExportStatus } from '@/lib/calendar-export';
 import SectionSlider from '@/components/SectionSlider';
 import PropertySectionsEditor from '@/components/panel/PropertySectionsEditor';
 import { sectionsForProperty } from '@/lib/property-sections';
@@ -25,6 +27,8 @@ export default async function EditPropertyPage({ params, searchParams }: { param
   const icalNotice = (await searchParams)?.ical; // T-4739: resultado del calendario conectado en el alta
   const resources = await propertyResources(id, manager);
   const feeds = await listIcalFeeds(id, manager); // T-4739: calendarios externos (iCal)
+  // Sync Airbnb, fase A: enlace del calendario del portal. Si la tabla aún no existe (SQL sin aplicar), la ficha no se cae.
+  const calendarExport = await calendarExportStatus(id, manager).catch(() => null);
   const sections = await sectionsForProperty(id, manager);
   const modules = sectionModules(property, sections, resources.media);
   // T-5072: qué campos en/fr muestran hoy la traducción automática (etiqueta en el panel).
@@ -53,6 +57,7 @@ export default async function EditPropertyPage({ params, searchParams }: { param
     <ResourceEditor propertyId={id} resource="rates" items={resources.rates} />
     <AvailabilityEditor propertyId={id} bookings={resources.bookings} />
     <IcalFeedsEditor propertyId={id} feeds={feeds} notice={icalNotice} />
+    {calendarExport && <CalendarExportEditor propertyId={id} initial={calendarExport} />}
     </RentalTypeResources>
     </div>
     </PropertyRentalType>

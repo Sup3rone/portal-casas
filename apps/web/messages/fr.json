@@ -979,6 +979,30 @@
       "EMPTY_FEED": "le calendrier est arrivé vide ; s’il l’est encore lors d’une synchronisation au moins 30 minutes plus tard, les dates futures seront libérées"
     }
   },
+  "calendarExport": {
+    "title": "Calendrier du portail pour Airbnb",
+    "intro": "Collez ce lien dans Airbnb pour que ce que vous réservez ou bloquez ici soit aussi bloqué là-bas. Personne n’a besoin de bloquer à la main dans Airbnb, et le calendrier du portail continue d’indiquer qui occupe les dates.",
+    "privacy": "Airbnb reçoit seulement les dates occupées : ni noms, ni téléphones, ni motifs. Ce qui vient d’Airbnb ne lui est pas renvoyé.",
+    "empty": "Ce logement n’a pas encore de lien.",
+    "create": "Créer le lien",
+    "created": "Lien créé. Collez-le dans Airbnb.",
+    "link": "Lien pour Airbnb",
+    "step1": "Dans Airbnb, ouvrez Calendrier et choisissez cette annonce.",
+    "step2": "Dans Disponibilité, cherchez « Connecter des calendriers » puis « Importer un calendrier ».",
+    "step3": "Collez le lien, donnez-lui un nom (par exemple « Portail ALIA ») et enregistrez.",
+    "copy": "Copier le lien",
+    "copied": "Lien copié.",
+    "copyFailed": "Copie impossible : sélectionnez le lien et copiez-le à la main.",
+    "lastFetched": "Dernière lecture du lien : {when}.",
+    "neverFetched": "Personne ne l’a encore lu.",
+    "delay": "Airbnb le relit environ toutes les 3 heures : un nouveau blocage peut mettre du temps à y apparaître.",
+    "regenerate": "Changer le lien",
+    "confirmRegenerate": "Le lien actuel ne fonctionnera plus et il faudra coller le nouveau dans Airbnb. Continuer ?",
+    "regenerated": "Lien changé. Collez le nouveau dans Airbnb et retirez l’ancien.",
+    "disable": "Désactiver",
+    "confirmDisable": "Airbnb ne recevra plus les blocages du portail. Retirez aussi le calendrier dans Airbnb. Continuer ?",
+    "disabled": "Lien désactivé. Retirez-le aussi dans Airbnb."
+  },
   "about": {
     "heroEyebrow": "ALIA FOR RENT",
     "heroTitleFallback": "À propos",

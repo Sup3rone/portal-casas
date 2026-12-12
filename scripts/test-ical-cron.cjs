@@ -51,6 +51,29 @@ const imported = feedId => memory.prepare('SELECT "startDate" s, "endDate" e FRO
     assert.match(workflow, /secrets\.CRON_SECRET/);
     assert.ok(!/Bearer [A-Za-z0-9-]{16,}/.test(workflow), 'Sin secretos escritos en el workflow');
 
-    console.log('OK cron iCal: 401 sin secreto, solo sincroniza iCal (sin correos ni reporte), 502 si ningún feed se lee, workflow cada 3 h sin secretos en el repo.');
+    // Sync Airbnb, fase B: clave propia para el cron externo de cada 30 min. Abre el sync iCal y NADA más.
+    const daily = load('apps/web/src/app/api/cron/daily/route.ts');
+    const OWN = 'Bearer clave-solo-ical-de-prueba-9876';
+    process.env.ICAL_CRON_SECRET = OWN.slice(7);
+    calendars.fa = { vcalendar: { type: 'VCALENDAR' }, b: { type: 'VEVENT', uid: 'b@airbnb.com', start: day('2027-08-01'), end: day('2027-08-04') } };
+    const logs = [], nativeLog = console.log; console.log = (...args) => logs.push(args.join(' '));
+    try { res = await call(OWN); } finally { console.log = nativeLog; }
+    assert.equal(res.status, 200, 'ICAL_CRON_SECRET abre /api/cron/ical');
+    assert.equal((await call(AUTH)).status, 200, 'CRON_SECRET sigue sirviendo (GitHub y el cron diario)');
+    const dailyRes = await daily.GET(new Request('http://localhost/api/cron/daily', { headers: { authorization: OWN } }));
+    assert.equal(dailyRes.status, 401, 'La clave del cron externo NO abre el cron diario (correos)');
+    assert.deepEqual(mails, [], 'Ningún correo');
+    // Rastro de lo liberado: la estancia del 10-jul ya no viene en el feed y se retira; queda en el log sin URL.
+    assert.deepEqual(imported('fa'), [['2027-08-01', '2027-08-04']]);
+    const trail = logs.find(line => line.startsWith('iCal retirado'));
+    assert.ok(trail && trail.includes('"feedId":"fa"') && trail.includes('"start":"2027-07-10"') && trail.includes('"end":"2027-07-12"'), 'Rastro del retiro');
+    assert.ok(!logs.join('\n').includes('://'), 'Sin URLs en el log');
+    process.env.ICAL_CRON_SECRET = 'corta';
+    const nativeError = console.error; console.error = () => {};
+    try { assert.equal((await call('Bearer corta')).status, 401, 'Una clave de menos de 16 se ignora'); } finally { console.error = nativeError; }
+    delete process.env.ICAL_CRON_SECRET;
+    assert.equal((await call(OWN)).status, 401, 'Sin ICAL_CRON_SECRET configurada, esa clave no sirve');
+
+    console.log('OK cron iCal: 401 sin secreto, clave propia ICAL_CRON_SECRET que no abre el cron diario, rastro de fechas liberadas, solo sincroniza iCal (sin correos ni reporte), 502 si ningún feed se lee, workflow cada 3 h sin secretos en el repo.');
   } finally { memory.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

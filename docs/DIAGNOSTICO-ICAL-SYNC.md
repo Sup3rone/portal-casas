@@ -248,3 +248,23 @@ Plan y razones: `docs/PROPUESTA-AIRBNB-SYNC.md`. Hasta ahora el portal solo **le
 - **Piloto**: crear el enlace en una casa, pegarlo en Airbnb (Calendario → Disponibilidad → Conectar calendarios → Importar), crear un bloqueo de prueba a futuro, confirmar que aparece en Airbnb (hasta ~3 h) y que la ficha muestra «Última lectura del enlace» con una hora posterior a la creación, y quitarlo.
 - Pruebas: `scripts/test-calendar-export.cjs`.
 - No cubierto: si Airbnb devuelve como «Not available» en su propio `.ics` lo que importó del portal (eco). El calendario del panel ya pinta primero lo propio (PR #63), así que no esconde el nombre.
+
+## Sync Airbnb, fase B: sync cada 30 min con cron externo — 11 dic 2026
+
+Medido el 11-dic con `gh run list`: el workflow programado «cada 3 h» corrió 1–3 veces al día (GitHub descarta corridas programadas). Con el cron diario de Vercel, una reserva nueva de Airbnb podía tardar más de 12 h en verse.
+
+- **`ICAL_CRON_SECRET`** (opcional, ≥ 16 caracteres): clave que **solo** abre `GET /api/cron/ical`. El cron diario (`/api/cron/daily`, que manda correos) no la acepta. `CRON_SECRET` sigue sirviendo para GitHub y Vercel. Código: `apps/web/src/lib/cron-auth.ts`.
+- **Rastro de lo liberado**: cada fila que el sync retira deja en el log de Vercel una línea `iCal retirado {feedId, propertyId, bookings:[{id,start,end}]}`, sin URL ni datos del huésped. Para un historial que dure más que los logs haría falta una tabla (no incluida).
+- Pruebas: `scripts/test-ical-cron.cjs`.
+
+### Configurarlo (equipo con acceso a Vercel)
+
+1. Generar una clave aleatoria de 32+ caracteres (p. ej. `openssl rand -base64 32`) y guardarla en Vercel → Settings → Environment Variables como `ICAL_CRON_SECRET` (Production). Redesplegar.
+2. En un servicio de cron gratuito que permita cabeceras (p. ej. cron-job.org), crear un trabajo:
+   - URL: `https://<dominio de producción>/api/cron/ical`, método GET.
+   - Cabecera: `Authorization: Bearer <ICAL_CRON_SECRET>`.
+   - Cada 30 minutos. Avisar por correo si falla (la ruta responde 502 si no pudo leer ningún calendario).
+3. Comprobar en el historial del servicio que responde 200 y, en la ficha de una casa, que «Última sincronización» avanza.
+4. Cuando funcione, cambiar el texto del panel `icalFeeds.autoSync` («cada 3 horas») a «cada 30 minutos».
+
+Si la clave se filtra, lo peor que puede pasar es una sincronización de más: se cambia en Vercel y en el servicio.

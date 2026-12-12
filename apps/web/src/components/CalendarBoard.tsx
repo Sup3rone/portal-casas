@@ -9,7 +9,7 @@ type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?:
 type FeedAlert = { propertyId: string; source: string; error: string; lastSyncedAt: string | null };
 /** Fila del calendario (lib/occupation-calendar.ts, CalendarEntry). Los campos nuevos son opcionales: sin ellos se ve como antes. */
 type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; icalKind?: string | null; guestName: string | null;
-  guestSource?: 'manual' | 'inquiry' | 'account' | 'airbnb' | null; confirmationCode?: string | null; referredBy?: string | null; registeredBy?: string | null;
+  guestSource?: 'inquiry' | 'account' | 'airbnb' | null; confirmationCode?: string | null; referredBy?: string | null; registeredBy?: string | null;
   manualBlock: boolean; ownBlock: boolean; blockId?: string; blockedBy?: string | null; hold?: boolean; holdFor?: string | null; createdAt?: string | null };
 type Detail = { id: string; day: string; left?: number; top?: number; bottom?: number };
 // T-5677 (revisión de ruido visual, paleta «Mar» elegida por el usuario): rellenos mate claros con texto oscuro,
@@ -88,39 +88,6 @@ const dayKey = (id: string, day: string) => id + '|' + day;
  * ejercitan las pruebas offline). «Hoy» se calcula en el cliente: en el servidor (UTC) ya es mañana desde las 18:00 de México.
  * Con la tarjeta abierta: Escape o un clic fuera la cierran, y el foco entra a la tarjeta.
  */
-/**
- * Sync Airbnb, fase C: «Anotar quién rentó» dentro de la tarjeta. Componente aparte (con su propio estado) para no
- * mover el orden de useState del tablero. Se ofrece cuando ningún dato dice quién es, o para cambiar lo anotado.
- */
-function GuestNameForm({ booking, onSaved }: { booking: Booking; onSaved: (message: string) => void }) {
-  const t = useTranslations('occupationCalendar');
-  const noted = booking.guestSource === 'manual' ? booking.guestName ?? '' : '';
-  const [open, setOpen] = useState(false), [value, setValue] = useState(noted), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  async function save(name: string) {
-    setBusy(true); setError('');
-    try {
-      const target = booking.blockId ? { blockId: booking.blockId } : { bookingId: booking.id };
-      const response = await fetch(`/api/properties/${encodeURIComponent(booking.propertyId)}/calendar-guest`, { method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...target, name }) });
-      if (!response.ok) throw new Error(response.status === 400 ? 'guestNameInvalid' : 'error');
-      setOpen(false); onSaved(t(name.trim() ? 'guestSaved' : 'guestRemoved'));
-    } catch (failure) { setError(t(failure instanceof Error && failure.message === 'guestNameInvalid' ? 'guestNameInvalid' : 'error')); }
-    finally { setBusy(false); }
-  }
-  if (!open) return <button type="button" onClick={() => { setValue(noted); setOpen(true); }} className="min-h-11 rounded-full border border-[#8a7f70] px-4 font-bold dark:border-gray-500">{t(noted ? 'editGuest' : 'annotateGuest')}</button>;
-  return <form className="w-full space-y-2" onSubmit={event => { event.preventDefault(); void save(value); }}>
-    <label className="block space-y-1 text-sm"><span className="font-semibold">{t('guestNameLabel')}</span>
-      <input data-autofocus="" value={value} maxLength={80} autoComplete="off" onChange={event => setValue(event.target.value)}
-        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base dark:border-gray-600 dark:bg-gray-900" /></label>
-    {error && <p role="alert" className="text-sm text-red-800 dark:text-red-300">{error}</p>}
-    <div className="flex flex-wrap gap-2">
-      <button type="submit" disabled={busy || !value.trim()} className="min-h-11 rounded-full bg-green-700 px-4 font-bold text-white disabled:opacity-50">{t('saveGuest')}</button>
-      <button type="button" disabled={busy} onClick={() => setOpen(false)} className="min-h-11 rounded-full border border-[#8a7f70] px-4 font-bold dark:border-gray-500">{t('cancelGuest')}</button>
-      {noted && <button type="button" disabled={busy} onClick={() => void save('')} className="min-h-11 rounded-full border border-[#8a7f70] px-4 font-bold dark:border-gray-500">{t('removeGuest')}</button>}
-    </div>
-  </form>;
-}
-
 function BoardEffects({ open, onClose, onToday }: { open: boolean; onClose: () => void; onToday: (day: string) => void }) {
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
@@ -186,7 +153,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   const legendLabel = (source: string) => t(source === 'host' ? 'hostOrigin' : source === 'external' ? 'externalOrigin' : source === 'manual' ? 'directOrigin' : source === 'cleaning' ? 'cleaningOrigin' : source === 'platformBlock' ? 'externalBlock' : source);
   // Etiqueta de la barra: primero QUIÉN (huésped o cliente del apartado); si no se sabe, el tipo.
   // En la barra el nombre va primero: si el tramo es corto y se recorta, lo que se pierde es el tipo, no quién.
-  const barLabel = (b: Booking) => { const o = origin(b); if (b.guestSource === 'manual' && b.guestName && o !== 'cleaning') return b.guestName; return o === 'hold' ? (b.holdFor ? t('barHeldFor', { name: b.holdFor }) : t('barHold')) : o === 'manual' ? (b.guestName || t('directOrigin')) : o === 'cleaning' ? t('barCleaning') : o === 'platformBlock' ? t('barBlock') : o === 'host' ? t('barHost') : isStay(b) && b.guestName ? b.guestName : o === 'external' ? t('barExternal') : t(o); };
+  const barLabel = (b: Booking) => { const o = origin(b); return o === 'hold' ? (b.holdFor ? t('barHeldFor', { name: b.holdFor }) : t('barHold')) : o === 'manual' ? (b.guestName || t('directOrigin')) : o === 'cleaning' ? t('barCleaning') : o === 'platformBlock' ? t('barBlock') : o === 'host' ? t('barHost') : isStay(b) && b.guestName ? b.guestName : o === 'external' ? t('barExternal') : t(o); };
   const propertyName = (id: string) => { const p = propiedades.find(x => x.id === id); return p ? (p.title ?? p.slug) : id; };
   const grid = { gridTemplateColumns: `var(--name-col) repeat(${days.length}, minmax(var(--day-col), 1fr))` };
   // T-5704 (revisión en celular): días de 40 px en escritorio y 44 px en pantallas táctiles (vertical u horizontal);
@@ -322,13 +289,12 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
           </div>
           <div className="space-y-4 divide-y divide-gray-200 break-words dark:divide-gray-700">
             {detailBookings.map((b, i) => { const kind = origin(b), stay = isStay(b), nights = stayNights(b);
-              const noted = b.guestSource === 'manual' && !!b.guestName && kind !== 'cleaning';
-              const headline = noted ? b.guestName : kind === 'hold' ? (b.holdFor ? t('heldFor', { name: b.holdFor }) : t('barHold'))
+              const headline = kind === 'hold' ? (b.holdFor ? t('heldFor', { name: b.holdFor }) : t('barHold'))
                 : kind === 'host' ? (b.ownBlock ? t('blockedByYou') : b.blockedBy ? t('blockedBy', { name: b.blockedBy }) : t('hostOrigin'))
                 : kind === 'cleaning' ? t('barCleaning') : kind === 'platformBlock' ? t('barBlock')
                 : b.guestName || (b.source === 'airbnb' ? t('airbnbGuest') : t('noGuestName'));
               const typeLabel = kind === 'hold' ? t('holdOrigin') : kind === 'host' ? t('blocked') : legendLabel(kind);
-              const note = noted ? t('guestNoted') : b.guestSource === 'inquiry' ? t('guestFromInquiry') : b.guestSource === 'airbnb' ? t('guestFromAirbnb')
+              const note = b.guestSource === 'inquiry' ? t('guestFromInquiry') : b.guestSource === 'airbnb' ? t('guestFromAirbnb')
                 : stay && !b.guestName && b.source === 'airbnb' ? t('airbnbNameUnknown')
                 // Un «no disponible» de la plataforma no prueba que no haya huésped: se dice lo que se sabe.
                 : kind === 'platformBlock' ? t('platformBlockNote') : null;
@@ -351,9 +317,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
                   {isCleaningNoticeBooking(b)&&b.id&&<a key={'detail-'+b.id} href={`/${locale}/panel/reservas/${encodeURIComponent(b.id)}`} className="inline-flex min-h-11 items-center rounded-full border border-[#8a7f70] px-4 font-bold dark:border-gray-500">{t('bookingDetail')}</a>}
                   {/* T-4683: aviso manual a limpieza (wa.me) solo en reservas reales y si la casa tiene número. */}
                   {href && <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t('cleaningNotice') + ' · ' + formatDate(b.start) + ' – ' + formatDate(b.end)} className="inline-flex min-h-11 items-center rounded-full bg-[#25D366] px-4 font-bold text-black">{t('cleaningNotice')}</a>}
-                  {/* Sync Airbnb, fase C: anotar quién rentó cuando ningún dato lo dice (o cambiar lo anotado). */}
-                {kind !== 'cleaning' && (b.id || b.blockId) && (!b.guestName || b.guestSource === 'manual') && <GuestNameForm key={'guest-' + removalKey(b)} booking={b} onSaved={text => { setMessage(text); router.refresh(); }} />}
-                {isRemovableBlock(b) && <button type="button" disabled={busy} onClick={() => unlock(b)} className="min-h-11 rounded-full border border-green-700 px-4 font-bold text-green-800 disabled:opacity-50 dark:border-green-400 dark:text-green-300">{t(busy ? 'unlocking' : 'unlock')}</button>}
+                  {isRemovableBlock(b) && <button type="button" disabled={busy} onClick={() => unlock(b)} className="min-h-11 rounded-full border border-green-700 px-4 font-bold text-green-800 disabled:opacity-50 dark:border-green-400 dark:text-green-300">{t(busy ? 'unlocking' : 'unlock')}</button>}
                 </div>
               </section>; })}
           </div>

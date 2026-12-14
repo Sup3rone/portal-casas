@@ -1578,5 +1578,37 @@
     "perNight": "Per night",
     "total": "Total ({nights, plural, one {# night} other {# nights}})",
     "noPrice": "No rate"
+  },
+  "sellerRequests": {
+    "mine": "My requests",
+    "incoming": "Seller requests",
+    "clientName": "Client name",
+    "guests": "Guests",
+    "ask": "Request these dates",
+    "sent": "Request sent. We will email you when the owner decides.",
+    "conflict": "Not possible anymore: the dates were taken, someone already decided, or the hold expired. Refresh the page.",
+    "emptySeller": "You have not requested dates yet.",
+    "emptyDecider": "No pending requests.",
+    "guestsCount": "{count, plural, one {# guest} other {# guests}}",
+    "client": "Client: {name}",
+    "seller": "Seller: {name}",
+    "heldUntil": "Held until {when}",
+    "approve": "Approve and hold 48 h",
+    "reject": "Reject",
+    "sold": "Sold",
+    "release": "Release",
+    "status": {
+      "pending": "Waiting for the owner",
+      "approved": "Held",
+      "rejected": "Rejected",
+      "sold": "Sold",
+      "released": "Released",
+      "expired": "Expired unsold"
+    },
+    "confirm": {
+      "reject": "Reject this request?",
+      "sold": "Mark as sold? A booking is created and the dates stay taken.",
+      "release": "Release these dates? Another seller will be able to request them."
+    }
   }
 }

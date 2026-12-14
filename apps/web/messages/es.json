@@ -1578,5 +1578,37 @@
     "perNight": "Por noche",
     "total": "Total ({nights, plural, one {# noche} other {# noches}})",
     "noPrice": "Sin tarifa"
+  },
+  "sellerRequests": {
+    "mine": "Mis solicitudes",
+    "incoming": "Solicitudes de vendedores",
+    "clientName": "Nombre del cliente",
+    "guests": "Huéspedes",
+    "ask": "Pedir estas fechas",
+    "sent": "Solicitud enviada. Te avisamos por correo cuando el propietario decida.",
+    "conflict": "Ya no se puede: las fechas se ocuparon, alguien ya decidió o el apartado venció. Actualiza la página.",
+    "emptySeller": "Todavía no has pedido fechas.",
+    "emptyDecider": "No hay solicitudes pendientes.",
+    "guestsCount": "{count, plural, one {# huésped} other {# huéspedes}}",
+    "client": "Cliente: {name}",
+    "seller": "Vendedor: {name}",
+    "heldUntil": "Apartada hasta el {when}",
+    "approve": "Aprobar y apartar 48 h",
+    "reject": "Rechazar",
+    "sold": "Vendida",
+    "release": "Liberar",
+    "status": {
+      "pending": "Esperando al propietario",
+      "approved": "Apartada",
+      "rejected": "Rechazada",
+      "sold": "Vendida",
+      "released": "Liberada",
+      "expired": "Venció sin venderse"
+    },
+    "confirm": {
+      "reject": "¿Rechazar esta solicitud?",
+      "sold": "¿Marcar como vendida? Se crea la reserva y las fechas quedan ocupadas.",
+      "release": "¿Liberar estas fechas? Otro vendedor podrá pedirlas."
+    }
   }
 }

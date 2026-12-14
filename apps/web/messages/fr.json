@@ -1573,7 +1573,7 @@
     "end": "Départ",
     "check": "Voir la disponibilité",
     "pickDates": "Choisissez les dates d’arrivée et de départ.",
-    "guests": "Jusqu’à {count} voyageurs",
+    "guests": "{count, plural, one {Jusqu’à # voyageur} other {Jusqu’à # voyageurs}}",
     "free": "Libre à ces dates",
     "busy": "Occupé à ces dates",
     "rent": "Loyer ({nights} nuits)",

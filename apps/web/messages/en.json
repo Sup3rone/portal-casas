@@ -1572,7 +1572,7 @@
     "end": "Check-out",
     "check": "Check availability",
     "pickDates": "Pick the check-in and check-out dates.",
-    "guests": "Up to {count} guests",
+    "guests": "{count, plural, one {Up to # guest} other {Up to # guests}}",
     "free": "Free on those dates",
     "busy": "Booked on those dates",
     "rent": "Rent ({nights} nights)",

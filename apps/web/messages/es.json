@@ -1572,7 +1572,7 @@
     "end": "Salida",
     "check": "Ver disponibilidad",
     "pickDates": "Elige las fechas de llegada y salida.",
-    "guests": "Hasta {count} huéspedes",
+    "guests": "{count, plural, one {Hasta # huésped} other {Hasta # huéspedes}}",
     "free": "Libre en esas fechas",
     "busy": "Ocupada en esas fechas",
     "rent": "Renta ({nights} noches)",

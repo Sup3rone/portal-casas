@@ -108,7 +108,9 @@ for (const name of ['users', 'properties', 'messages', 'bookings', 'seasonRates'
   // T-5742: ingresos de Airbnb (el reporte mensual también los lee).
   'airbnbImports', 'airbnbListingMaps', 'airbnbTransactions',
   // Sync Airbnb, fase A: enlace del calendario del portal.
-  'calendarExports']) {
+  'calendarExports',
+  // T-6160: casas que el propietario asigna a cada vendedor.
+  'partnerProperties']) {
   const config = getTableConfig(schema[name]);
   memory.exec(`CREATE TABLE "${config.name}" (${config.columns.map(column => {
     const numeric = /integer|boolean|double/.test(column.getSQLType());

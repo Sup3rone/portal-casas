@@ -1559,9 +1559,25 @@
   },
   "landlord": {
     "title": "Mes logements",
-    "intro": "Voici les logements dont vous êtes propriétaire. Une autre personne les gère ; rien ne se modifie ici.",
+    "intro": "Voici les logements dont vous êtes propriétaire. Une autre personne les gère ; ici, vous choisissez seulement quels vendeurs peuvent demander des dates pour chacun.",
     "empty": "Aucun logement ne vous est encore attribué. Demandez au gestionnaire de les cocher.",
     "managedBy": "géré par {name}",
-    "comingSoon": "Bientôt, vous verrez ici les demandes de dates des vendeurs et vos revenus."
+    "comingSoon": "Bientôt, vous verrez ici les demandes de dates des vendeurs et vos revenus.",
+    "sellersTitle": "Vendeurs pouvant demander des dates pour ce logement",
+    "sellersEmpty": "Le gestionnaire de ce logement n’a encore aucun vendeur autorisé à demander des dates."
+  },
+  "seller": {
+    "title": "Logements à vendre",
+    "intro": "Le propriétaire vous a attribué ces logements. Choisissez des dates pour voir s’ils sont libres et le prix complet.",
+    "start": "Arrivée",
+    "end": "Départ",
+    "check": "Voir la disponibilité",
+    "pickDates": "Choisissez les dates d’arrivée et de départ.",
+    "guests": "{count, plural, one {Jusqu’à # voyageur} other {Jusqu’à # voyageurs}}",
+    "free": "Libre à ces dates",
+    "busy": "Occupé à ces dates",
+    "perNight": "Par nuit",
+    "total": "Total ({nights, plural, one {# nuit} other {# nuits}})",
+    "noPrice": "Sans tarif"
   }
 }

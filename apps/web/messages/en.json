@@ -1558,9 +1558,25 @@
   },
   "landlord": {
     "title": "My properties",
-    "intro": "These are the properties you own. Someone else manages them; nothing is edited here.",
+    "intro": "These are the properties you own. Someone else manages them; here you only choose which sellers can request dates for each one.",
     "empty": "You have no properties assigned yet. Ask the administrator to mark them.",
     "managedBy": "managed by {name}",
-    "comingSoon": "Soon you will see sellers’ date requests and your earnings here."
+    "comingSoon": "Soon you will see sellers’ date requests and your earnings here.",
+    "sellersTitle": "Sellers who can request dates for this property",
+    "sellersEmpty": "The manager of this property has no sellers allowed to request dates yet."
+  },
+  "seller": {
+    "title": "Properties to sell",
+    "intro": "The owner assigned you these properties. Pick dates to see whether they are free and the full price.",
+    "start": "Check-in",
+    "end": "Check-out",
+    "check": "Check availability",
+    "pickDates": "Pick the check-in and check-out dates.",
+    "guests": "{count, plural, one {Up to # guest} other {Up to # guests}}",
+    "free": "Free on those dates",
+    "busy": "Booked on those dates",
+    "perNight": "Per night",
+    "total": "Total ({nights, plural, one {# night} other {# nights}})",
+    "noPrice": "No rate"
   }
 }

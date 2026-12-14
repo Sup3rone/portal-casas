@@ -1558,9 +1558,28 @@
   },
   "landlord": {
     "title": "Mis casas",
-    "intro": "Estas son las casas de las que eres propietario. Las administra otra persona; aquí no se edita nada.",
+    "intro": "Estas son las casas de las que eres propietario. Las administra otra persona; aquí solo eliges qué vendedores pueden pedir fechas de cada una.",
     "empty": "Todavía no tienes casas asignadas. Pídele al administrador que las marque.",
     "managedBy": "administra {name}",
-    "comingSoon": "Pronto verás aquí las solicitudes de fechas de los vendedores y tus ganancias."
+    "comingSoon": "Pronto verás aquí las solicitudes de fechas de los vendedores y tus ganancias.",
+    "sellersTitle": "Vendedores que pueden pedir fechas de esta casa",
+    "sellersEmpty": "Quien administra esta casa todavía no tiene vendedores con permiso de pedir fechas."
+  },
+  "seller": {
+    "title": "Casas para vender",
+    "intro": "El propietario te asignó estas casas. Elige fechas para ver si están libres y el precio completo.",
+    "start": "Llegada",
+    "end": "Salida",
+    "check": "Ver disponibilidad",
+    "pickDates": "Elige las fechas de llegada y salida.",
+    "guests": "Hasta {count} huéspedes",
+    "free": "Libre en esas fechas",
+    "busy": "Ocupada en esas fechas",
+    "rent": "Renta ({nights} noches)",
+    "cleaning": "Limpieza",
+    "taxes": "IVA",
+    "total": "Precio completo",
+    "toConfirm": "Por confirmar",
+    "noPrice": "Sin tarifa"
   }
 }

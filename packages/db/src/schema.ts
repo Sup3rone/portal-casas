@@ -131,6 +131,20 @@ export const partners = pgTable('Partner', {
   check('Partner_commission_check', sql`${table.commissionPercent} >= 0 and ${table.commissionPercent} <= 100`),
 ]);
 
+// T-6160 (roles, fase 2a): casas de las que un vendedor (Partner con "canRequestDates") puede pedir fechas.
+// Las marca el propietario ("Property"."landlordId"). La fila solo vale mientras quien la marcó siga siendo el
+// propietario de la casa (o sea ADMIN) y el vendedor siga activo, con permiso y del administrador de la casa:
+// eso se revalida al leer (lib/seller-houses.ts), así que no hace falta borrar filas cuando algo cambia.
+export const partnerProperties = pgTable('PartnerProperty', {
+  partnerId: text('partnerId').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+  propertyId: text('propertyId').notNull().references(() => properties.id, { onDelete: 'cascade' }),
+  assignedById: text('assignedById').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  primaryKey({ columns: [table.partnerId, table.propertyId] }),
+  index('PartnerProperty_propertyId_idx').on(table.propertyId),
+]);
+
 // propertyId null = enlace general; con valor = enlace a esa ficha.
 export const referralLinks = pgTable('ReferralLink', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),

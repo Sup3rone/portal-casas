@@ -9,10 +9,12 @@ import { privateMetadata } from '@/lib/seo';
 import { referrerSummary } from '@/lib/referrals';
 import ReferrerCodes from '@/components/ReferrerCodes';
 import ChangePasswordForm from '@/components/ChangePasswordForm';
+import SellerHouses from '@/components/SellerHouses';
+import { sellerHouses, validStay } from '@/lib/seller-houses';
 
 export const metadata = privateMetadata;
 
-export default async function MyAccountPage() {
+export default async function MyAccountPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   const session = await auth();
   const locale = await getLocale();
 
@@ -67,6 +69,10 @@ export default async function MyAccountPage() {
 
   // T-4767: solo si un dueño (o el ADMIN) ligó esta cuenta a un referidor.
   const referrer = await referrerSummary(userData.id);
+  // T-6160: casas que el propietario le asignó como vendedor (vacío si no es vendedor). Fechas opcionales en la URL.
+  const query = (await searchParams) ?? {};
+  const stay = validStay(query.start, query.end);
+  const sold = await sellerHouses(userData.id, locale, stay);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-4">
@@ -157,6 +163,7 @@ export default async function MyAccountPage() {
           </section>
         </div>
         {referrer && <ReferrerCodes summary={referrer} locale={locale} />}
+        {sold.length > 0 && <SellerHouses houses={sold} locale={locale} stay={stay} />}
         {/* T-4772: cambiar la contraseña desde la cuenta (pide la actual; avisa por correo). */}
         <ChangePasswordForm />
       </div>

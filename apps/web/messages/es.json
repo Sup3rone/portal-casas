@@ -573,7 +573,7 @@
     "saved": "Bloqueo guardado",
     "airbnbDelay": "Airbnb tarda unas 3 horas en ver este bloqueo. Para cerrarlo ya, bloquea las mismas fechas en Airbnb.",
     "airbnbOpen": "Abrir el calendario en Airbnb",
-    "airbnbNotifyOwner": "Avisar a la administradora por WhatsApp",
+    "airbnbNotifyOwner": "Avisar por WhatsApp para bloquearlo en Airbnb",
     "saving": "Guardando…",
     "block": "Guardar bloqueo",
     "cancel": "Cancelar",
@@ -1277,8 +1277,8 @@
     "closedOn": "Ahora /unete muestra el aviso de no disponible."
   },
   "vendor": {
-    "airbnbDelay": "Airbnb tarda unas 3 horas en ver este apartado. Avísale a la administradora para que bloquee las fechas en Airbnb.",
-    "airbnbNotifyOwner": "Avisar a la administradora por WhatsApp",
+    "airbnbDelay": "Airbnb tarda unas 3 horas en ver este apartado. Avisa por WhatsApp para que bloqueen las fechas en Airbnb.",
+    "airbnbNotifyOwner": "Avisar por WhatsApp para bloquearlo en Airbnb",
     "navSell": "Vender",
     "more": "Más",
     "title": "¿Qué está libre?",

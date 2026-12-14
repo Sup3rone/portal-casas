@@ -1,9 +1,10 @@
 import 'server-only';
 // Sync Airbnb: Airbnb lee el calendario del portal cada ~3 h. Cuando alguien que NO es la administradora de la casa
-// (Property.ownerId) bloquea o aparta fechas, se le ofrece un botón wa.me con el aviso ya escrito para la
-// administradora, con el enlace al calendario de esa casa en Airbnb. Mismo patrón que el aviso a limpieza
+// (Property.ownerId) bloquea o aparta fechas, se le ofrece un botón wa.me con el aviso ya escrito para quien maneja
+// Airbnb, con el enlace al calendario de esa casa en Airbnb. Mismo patrón que el aviso a limpieza
 // (cleaning-notice.ts): sin API ni envío automático; quien bloqueó revisa el mensaje y pulsa enviar.
-// Número: el WhatsApp de contacto de la casa (Property.whatsapp, validado con código de país; decisión del 14-dic).
+// Número: el WhatsApp de contacto de la casa (Property.whatsapp, validado con código de país): es el de la empresa para
+// dudas y aclaraciones, que es quien bloquea en Airbnb (decisión del 14-dic-2026).
 import { asc, eq } from 'drizzle-orm';
 import { db, icalFeeds, properties } from '@portal/db';
 import { airbnbCalendarHref } from './occupation-calendar';

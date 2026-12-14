@@ -11,6 +11,7 @@ import { db, blockDates, bookings, calendarExports, properties } from '@portal/d
 import { AccessError, managedProperties, type PropertyManager } from './property-access';
 import { inquiryToday } from './inquiry-validation';
 import { siteUrl } from './seo';
+import { releaseExpiredHolds } from './seller-requests';
 
 /** Booking.source que nacen en el portal. Lista blanca: un origen nuevo no se exporta hasta decidirlo. */
 export const EXPORTED_BOOKING_SOURCES = ['manual', 'host-block'] as const;
@@ -82,6 +83,8 @@ export async function exportedCalendar(token: string, now = new Date()) {
   const [row] = await db.select({ propertyId: calendarExports.propertyId, lastFetchedAt: calendarExports.lastFetchedAt })
     .from(calendarExports).where(eq(calendarExports.token, token)).limit(1);
   if (!row) return null;
+  // T-6164: Airbnb lee este .ics cada ~3 h: aquí se sueltan los apartados de vendedor vencidos (un fallo no tumba el .ics).
+  await releaseExpiredHolds(now).catch(error => console.error('No se pudieron vencer los apartados:', error));
   const body = calendarIcs(await portalEvents(row.propertyId, inquiryToday(now)), now, domain());
   const last = row.lastFetchedAt ? new Date(row.lastFetchedAt).getTime() : 0;
   if (!last || now.getTime() - last > FETCH_STAMP_MS) {

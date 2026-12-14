@@ -145,6 +145,35 @@ export const partnerProperties = pgTable('PartnerProperty', {
   index('PartnerProperty_propertyId_idx').on(table.propertyId),
 ]);
 
+// T-6164 (roles, fase 2b): el vendedor pide fechas de una casa asignada; el propietario (o quien la administra) decide.
+// Aprobada = un BlockDate (blockId) que aparta las fechas 48 h en el portal y en Airbnb (el .ics exporta todo BlockDate).
+// Vendida = la reserva (bookingId) con la comisión del vendedor; el apartado se borra. Vencida/liberada = se borra.
+// SQL: scripts/sql/seller-requests.sql.
+export const sellerRequestStatuses = ['pending', 'approved', 'rejected', 'sold', 'released', 'expired'] as const;
+export const sellerRequests = pgTable('SellerRequest', {
+  id: text('id').primaryKey(),
+  partnerId: text('partnerId').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+  propertyId: text('propertyId').notNull().references(() => properties.id, { onDelete: 'cascade' }),
+  requestedById: text('requestedById').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  startDate: date('startDate').notNull(),
+  endDate: date('endDate').notNull(),
+  guests: integer('guests').notNull(),
+  clientName: text('clientName').notNull(),
+  status: text('status').$type<typeof sellerRequestStatuses[number]>().notNull().default('pending'),
+  decidedById: text('decidedById').references(() => users.id, { onDelete: 'set null' }),
+  decidedAt: timestamp('decidedAt', { withTimezone: true }),
+  expiresAt: timestamp('expiresAt', { withTimezone: true }),
+  // Sin FK: el apartado se borra al vencer, liberar o vender.
+  blockId: text('blockId'),
+  bookingId: text('bookingId').references(() => bookings.id, { onDelete: 'set null' }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  check('SellerRequest_range_check', sql`${table.endDate} > ${table.startDate}`),
+  check('SellerRequest_status_check', sql`${table.status} in ('pending', 'approved', 'rejected', 'sold', 'released', 'expired')`),
+  index('SellerRequest_property_status_idx').on(table.propertyId, table.status),
+  index('SellerRequest_requestedBy_idx').on(table.requestedById),
+]);
+
 // propertyId null = enlace general; con valor = enlace a esa ficha.
 export const referralLinks = pgTable('ReferralLink', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),

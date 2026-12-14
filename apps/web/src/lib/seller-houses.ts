@@ -17,12 +17,12 @@ import { rentFromQuote, suggestedTaxes, breakdownTotal, toCents, centsToAmount }
 import { stayTooLong } from './vendor-quote';
 
 /** El vendedor ("Partner") puede trabajar la casa ("Property") de la consulta. */
-const sellerFitsProperty = sql`(${partners.active} = true and ${partners.canRequestDates} = true and ${partners.userId} is not null
+export const sellerFitsProperty = sql`(${partners.active} = true and ${partners.canRequestDates} = true and ${partners.userId} is not null
   and (${partners.ownerId} = ${properties.ownerId} or (${partners.ownerId} is null and exists (
     select 1 from "User" as manager where manager."id" = ${properties.ownerId} and manager."role"::text = 'ADMIN'))))`;
 
 /** La asignación sigue en pie: quien la marcó sigue siendo el propietario de la casa, o es ADMIN. */
-const assignmentStands = sql`exists (
+export const assignmentStands = sql`exists (
   select 1 from "User" as assigner where assigner."id" = ${partnerProperties.assignedById}
     and (assigner."role"::text = 'ADMIN' or (assigner."role"::text = 'OWNER' and assigner."id" = ${properties.landlordId})))`;
 

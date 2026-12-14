@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS "SellerRequest" (
   "blockId" text,
   -- % de comisión del vendedor congelado al aprobar.
   "commissionPercent" numeric(5,2),
-  "bookingId" text REFERENCES "Booking"("id") ON DELETE SET NULL,
+  -- La reserva creada al vender. Sin FK: su id se guarda antes de crearla (así una respuesta perdida no vende dos veces).
+  "bookingId" text,
   "createdAt" timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT "SellerRequest_range_check" CHECK ("endDate" > "startDate"),
   CONSTRAINT "SellerRequest_status_check" CHECK ("status" IN ('pending', 'approved', 'rejected', 'sold', 'released', 'expired'))
@@ -34,7 +35,7 @@ COMMIT;
 
 -- Verificación (solo lectura):
 -- SELECT column_name FROM information_schema.columns WHERE table_name = 'SellerRequest' ORDER BY ordinal_position;  -- 16 filas
--- SELECT conname FROM pg_constraint WHERE conname LIKE 'SellerRequest_%';  -- range_check, status_check, pkey y 4 fkey
+-- SELECT conname FROM pg_constraint WHERE conname LIKE 'SellerRequest_%';  -- range_check, status_check, pkey y 4 fkey (sin bookingId)
 
 -- Rollback (desplegar ANTES el código anterior; borra las solicitudes, no los apartados ni las reservas):
 -- DROP TABLE IF EXISTS "SellerRequest";

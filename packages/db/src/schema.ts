@@ -167,7 +167,8 @@ export const sellerRequests = pgTable('SellerRequest', {
   blockId: text('blockId'),
   // % de comisión del vendedor congelado al aprobar (lo que pasa a la reserva si se vende).
   commissionPercent: numeric('commissionPercent', { precision: 5, scale: 2 }),
-  bookingId: text('bookingId').references(() => bookings.id, { onDelete: 'set null' }),
+  // Sin FK: el id se reserva ANTES de crear la reserva (si la respuesta se pierde, dice si quedó; ver sellSellerRequest).
+  bookingId: text('bookingId'),
   createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
 }, table => [
   check('SellerRequest_range_check', sql`${table.endDate} > ${table.startDate}`),

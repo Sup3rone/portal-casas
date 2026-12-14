@@ -221,6 +221,8 @@ async function main() {
   assert.match(ddl, /CREATE TABLE IF NOT EXISTS "SellerRequest"/);
   assert.match(ddl, /"status" IN \('pending', 'approved', 'rejected', 'sold', 'released', 'expired'\)/);
   assert.match(ddl, /"endDate" > "startDate"/);
+  // El id de la reserva se guarda antes de crearla (A2): con FK, Postgres rechazaría «vendida» (visto en Respaldo).
+  assert.doesNotMatch(ddl, /"bookingId" text REFERENCES/);
   assert.doesNotMatch(ddl.replace(/^--.*$/gm, ''), /^\s*(DROP|DELETE|UPDATE|TRUNCATE|ALTER)\b/im, 'sin sentencias destructivas');
   console.log('test-seller-requests: ok');
 }

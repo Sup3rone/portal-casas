@@ -83,9 +83,11 @@ export type SellerHouse = {
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Ida y vuelta (como vendor-quote): Date.parse acepta '2026-02-30' y Postgres lo rechaza con un 500. Año ≥ 1000.
+const realDate = (value: unknown): value is string => typeof value === 'string' && DATE.test(value) && value >= '1000'
+  && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
 export function validStay(start: unknown, end: unknown): { start: string; end: string } | null {
-  if (typeof start !== 'string' || typeof end !== 'string' || !DATE.test(start) || !DATE.test(end) || end <= start) return null;
-  if (Number.isNaN(Date.parse(start + 'T00:00:00Z')) || Number.isNaN(Date.parse(end + 'T00:00:00Z')) || stayTooLong(start, end)) return null;
+  if (!realDate(start) || !realDate(end) || end <= start || stayTooLong(start, end)) return null;
   return { start, end };
 }
 
@@ -107,7 +109,8 @@ export async function sellerHouses(userId: string, locale: string, stay: { start
   }).from(partnerProperties)
     .innerJoin(partners, eq(partners.id, partnerProperties.partnerId))
     .innerJoin(properties, eq(properties.id, partnerProperties.propertyId))
-    .where(and(eq(partners.userId, userId), sellerFitsProperty, assignmentStands))
+    // Solo renta por noche (como /panel/vender): una casa de renta anual no se cotiza por noches.
+    .where(and(eq(partners.userId, userId), inArray(properties.rentalType, ['nocturna', 'ambas']), sellerFitsProperty, assignmentStands))
     .orderBy(asc(properties.slug));
   if (!rows.length) return [];
 
@@ -122,7 +125,8 @@ export async function sellerHouses(userId: string, locale: string, stay: { start
     const base = { id: row.id, slug: row.slug, title: row.title, maxGuests: Number(row.maxGuests) };
     if (!stay) return { ...base, free: null, rent: null, cleaning: null, taxes: null, total: null, nights: 0 };
     const quote = quoteStay(stay.start, stay.end, { base: { weekday: row.weekday, weekend: row.weekend }, seasons: byProperty.get(row.id) ?? [] });
-    const rent = rentFromQuote(quote?.total), cleaning = rentFromQuote(row.cleaning), taxes = suggestedTaxes(rent, cleaning);
+    // Sin renta no hay IVA (como vendor-quote): no se muestra el 16 % de la limpieza sola.
+    const rent = rentFromQuote(quote?.total), cleaning = rentFromQuote(row.cleaning), taxes = rent == null ? null : suggestedTaxes(rent, cleaning);
     // Sin renta no hay precio completo; la limpieza sin capturar cuenta como 0 (igual que el desglose de la reserva).
     return { ...base, free: Boolean(Number(row.free)), rent, cleaning, taxes, total: rent ? breakdownTotal([rent, cleaning, taxes]) : null, nights: quote?.nights ?? 0 };
   });

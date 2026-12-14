@@ -77,7 +77,20 @@ async function main() {
   assert.equal(houses[0].free, false, 'un bloqueo la ocupa');
   assert.equal((await sellerHouses('seller', 'es', validStay('2026-12-29', '2027-01-02')))[0].free, true, 'la noche de salida no ocupa');
   run('DELETE FROM "BlockDate" WHERE id = ?', 'blk');
-  for (const [start, end] of [['2027-01-03', '2027-01-01'], ['2027-01-01', '2027-01-01'], ['x', '2027-01-02'], [undefined, undefined], ['2027-01-01', '2028-06-01']]) assert.equal(validStay(start, end), null, `${start} ${end}`);
+  for (const [start, end] of [['2027-01-03', '2027-01-01'], ['2027-01-01', '2027-01-01'], ['x', '2027-01-02'], [undefined, undefined], ['2027-01-01', '2028-06-01'],
+    // Revisión de seguridad: fechas imposibles que Date.parse acepta y Postgres rechaza (500 en Mi cuenta).
+    ['2026-02-30', '2026-03-02'], ['2027-02-31', '2027-03-02'], ['0000-01-01', '0000-01-03']]) assert.equal(validStay(start, end), null, `${start} ${end}`);
+
+  // Revisión: sin tarifa no hay IVA suelto (como vendor-quote); una casa de renta anual no se muestra al vendedor.
+  run('UPDATE "Property" SET "baseWeekendPrice" = NULL WHERE id = ?', 'pa');
+  houses = await sellerHouses('seller', 'es', validStay('2027-01-01', '2027-01-03'));
+  assert.deepEqual({ rent: houses[0].rent, taxes: houses[0].taxes, total: houses[0].total }, { rent: null, taxes: null, total: null });
+  run('UPDATE "Property" SET "baseWeekendPrice" = 1500 WHERE id = ?', 'pa');
+  run('UPDATE "Property" SET "rentalType" = ? WHERE id = ?', 'anual', 'pa');
+  assert.deepEqual(await sellerHouses('seller', 'es'), [], 'renta anual');
+  run('UPDATE "Property" SET "rentalType" = ? WHERE id = ?', 'ambas', 'pa');
+  assert.deepEqual(slugs(await sellerHouses('seller', 'es')), ['pa']);
+  run('UPDATE "Property" SET "rentalType" = ? WHERE id = ?', 'nocturna', 'pa');
 
   // 5. Revalidación al leer: la asignación se apaga sola si el vendedor pierde el permiso, la cuenta o el administrador
   //    cambia, o si quien la marcó deja de ser el propietario. Vuelve si se restablece.

@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS "SellerRequest" (
   "expiresAt" timestamptz,
   -- El BlockDate del apartado (sin FK: se borra al vencer, liberar o vender).
   "blockId" text,
+  -- % de comisión del vendedor congelado al aprobar.
+  "commissionPercent" numeric(5,2),
   "bookingId" text REFERENCES "Booking"("id") ON DELETE SET NULL,
   "createdAt" timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT "SellerRequest_range_check" CHECK ("endDate" > "startDate"),
@@ -31,7 +33,7 @@ CREATE INDEX IF NOT EXISTS "SellerRequest_requestedBy_idx" ON "SellerRequest" ("
 COMMIT;
 
 -- Verificación (solo lectura):
--- SELECT column_name FROM information_schema.columns WHERE table_name = 'SellerRequest' ORDER BY ordinal_position;  -- 15 filas
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'SellerRequest' ORDER BY ordinal_position;  -- 16 filas
 -- SELECT conname FROM pg_constraint WHERE conname LIKE 'SellerRequest_%';  -- range_check, status_check, pkey y 4 fkey
 
 -- Rollback (desplegar ANTES el código anterior; borra las solicitudes, no los apartados ni las reservas):

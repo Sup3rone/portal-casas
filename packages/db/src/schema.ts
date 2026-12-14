@@ -165,6 +165,8 @@ export const sellerRequests = pgTable('SellerRequest', {
   expiresAt: timestamp('expiresAt', { withTimezone: true }),
   // Sin FK: el apartado se borra al vencer, liberar o vender.
   blockId: text('blockId'),
+  // % de comisión del vendedor congelado al aprobar (lo que pasa a la reserva si se vende).
+  commissionPercent: numeric('commissionPercent', { precision: 5, scale: 2 }),
   bookingId: text('bookingId').references(() => bookings.id, { onDelete: 'set null' }),
   createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
 }, table => [

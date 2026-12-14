@@ -5,7 +5,7 @@ import { managedProperties } from '@/lib/property-access';
 import Inquiries from '@/components/panel/Inquiries';
 import { inquiryToday } from '@/lib/inquiry-validation';
 import { getTranslations } from 'next-intl/server';
-import { deciderRequestList } from '@/lib/seller-requests';
+import { deciderRequestList, orEmpty } from '@/lib/seller-requests';
 import SellerRequestList from '@/components/seller/SellerRequestList';
 
 // T-5706: Bandeja = «Mis consultas» + «Mensajes» en una sola pantalla (lienzo del rediseño del panel). Las reservas
@@ -27,7 +27,7 @@ export default async function PanelInboxPage({ params }: { params: Promise<{ loc
     .where(managedProperties(manager)).orderBy(desc(messages.createdAt));
   const today = inquiryToday(); // Fecha civil de America/Mexico_City, calculada solo en servidor.
   // T-6164: quien administra la casa también decide las solicitudes de fechas de los vendedores (solo si hay).
-  const requests = await deciderRequestList({ id: manager.id, role: manager.role }, locale);
+  const requests = await orEmpty(deciderRequestList({ id: manager.id, role: manager.role }, locale));
   const r = await getTranslations({ locale, namespace: 'sellerRequests' });
   const inbox = <Inquiries rows={rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString(),
     isPast: Boolean(row.endDate && /^\d{4}-\d{2}-\d{2}$/.test(row.endDate) && row.endDate < today) }))} />;

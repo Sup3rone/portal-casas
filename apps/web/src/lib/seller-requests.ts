@@ -11,7 +11,7 @@ import 'server-only';
 // Cada paso avisa por correo a quien le toca actuar; un fallo de correo nunca deshace el paso.
 import { randomUUID } from 'node:crypto';
 import { db, blockDates, bookings, partnerProperties, partners, properties, sellerRequests, users } from '@portal/db';
-import { and, asc, desc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { AccessError } from './property-access';
 import { PanelValidationError, number, objectBody, text } from './panel-validation';
@@ -24,8 +24,9 @@ import { localizedUrl } from './seo';
 import { emailButton } from './email-layout';
 
 export const HOLD_HOURS = 48;
-/** Tope de solicitudes pendientes por vendedor (evita llenar de correos al propietario). */
+/** Topes por vendedor (evitan llenar de correos al propietario): pendientes a la vez y solicitudes en 24 h. */
 export const MAX_PENDING = 10;
+export const MAX_DAILY = 20;
 const HOUR = 3_600_000;
 const NIGHTLY = ['nocturna', 'ambas'] as ('nocturna' | 'ambas')[];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -54,12 +55,20 @@ const overlapFree = (propertyId: unknown, start: string, end: string) => sql`not
 export async function releaseExpiredHolds(now = new Date()) {
   const expired = await db.select({ id: sellerRequests.id, blockId: sellerRequests.blockId }).from(sellerRequests)
     .where(and(eq(sellerRequests.status, 'approved'), lte(sellerRequests.expiresAt, now)));
+  await releaseOrphanHolds();
   if (!expired.length) return 0;
   const blocks = expired.map(row => row.blockId).filter((id): id is string => Boolean(id));
   if (blocks.length) await db.delete(blockDates).where(inArray(blockDates.id, blocks));
   await db.update(sellerRequests).set({ status: 'expired' })
     .where(and(inArray(sellerRequests.id, expired.map(row => row.id)), eq(sellerRequests.status, 'approved'), lte(sellerRequests.expiresAt, now)));
   return expired.length;
+}
+
+/** Red de seguridad: borra apartados de solicitudes que ya no están apartadas (un paso que se cortó a la mitad). */
+async function releaseOrphanHolds() {
+  const stale = db.select({ id: sellerRequests.blockId }).from(sellerRequests)
+    .where(and(isNotNull(sellerRequests.blockId), ne(sellerRequests.status, 'approved')));
+  await db.delete(blockDates).where(inArray(blockDates.id, stale));
 }
 
 /** El vendedor pide fechas. 404 si la casa no es suya; 409 si ya no está libre o llegó al tope de pendientes. */
@@ -74,13 +83,15 @@ export async function createSellerRequest(userId: string, input: RequestInput, n
   if (!house) throw new AccessError(404);
   if (input.guests > Number(house.maxGuests)) throw new PanelValidationError('validation');
   if (!Number(house.free)) throw new PanelValidationError('conflict');
-  const [pending] = await db.select({ count: sql<number>`count(*)` }).from(sellerRequests)
-    .where(and(eq(sellerRequests.requestedById, userId), eq(sellerRequests.status, 'pending')));
-  if (Number(pending?.count ?? 0) >= MAX_PENDING) throw new PanelValidationError('conflict');
+  const [load] = await db.select({
+    pending: sql<number>`count(*) filter (where ${sellerRequests.status} = 'pending')`,
+    daily: sql<number>`count(*) filter (where ${sellerRequests.createdAt} > ${new Date(now.getTime() - 24 * HOUR).toISOString()})`,
+  }).from(sellerRequests).where(eq(sellerRequests.requestedById, userId));
+  if (Number(load?.pending ?? 0) >= MAX_PENDING || Number(load?.daily ?? 0) >= MAX_DAILY) throw new PanelValidationError('conflict');
   const id = randomUUID();
   await db.insert(sellerRequests).values({
     id, partnerId: house.partnerId, propertyId: input.propertyId, requestedById: userId,
-    startDate: input.start, endDate: input.end, guests: input.guests, clientName: input.clientName, status: 'pending',
+    startDate: input.start, endDate: input.end, guests: input.guests, clientName: input.clientName, status: 'pending', createdAt: now,
   });
   await notify(id, 'requested');
   return { id };
@@ -111,9 +122,10 @@ function decidable(actor: RequestDecider) {
 export async function decideSellerRequest(actor: RequestDecider, requestId: string, approve: boolean, now = new Date()) {
   await releaseExpiredHolds(now);
   const [row] = await db.select({ id: sellerRequests.id, status: sellerRequests.status, partnerId: sellerRequests.partnerId,
-    propertyId: sellerRequests.propertyId, start: sellerRequests.startDate, end: sellerRequests.endDate })
+    propertyId: sellerRequests.propertyId, start: sellerRequests.startDate, end: sellerRequests.endDate, requestedById: sellerRequests.requestedById, guests: sellerRequests.guests })
     .from(sellerRequests).innerJoin(properties, eq(properties.id, sellerRequests.propertyId))
-    .where(and(eq(sellerRequests.id, requestId), decidable(actor))).limit(1);
+    // Nadie decide su propia solicitud (una cuenta ligada a un vendedor que después pasó a ser propietaria).
+    .where(and(eq(sellerRequests.id, requestId), ne(sellerRequests.requestedById, actor.id), decidable(actor))).limit(1);
   if (!row) throw new AccessError(404);
   if (row.status !== 'pending') throw new PanelValidationError('conflict');
   const decided = { decidedById: actor.id, decidedAt: now };
@@ -127,28 +139,32 @@ export async function decideSellerRequest(actor: RequestDecider, requestId: stri
   const start = String(row.start), end = String(row.end);
   if (start < inquiryToday(now)) throw new PanelValidationError('conflict');
   // El vendedor tiene que seguir valiendo para esa casa en el momento de aprobar (permiso, cuenta, administrador, asignación).
-  const [stands] = await db.select({ id: partners.id }).from(partnerProperties)
+  const [stands] = await db.select({ percent: partners.commissionPercent }).from(partnerProperties)
     .innerJoin(partners, eq(partners.id, partnerProperties.partnerId))
     .innerJoin(properties, eq(properties.id, partnerProperties.propertyId))
-    .where(and(eq(partners.id, row.partnerId), eq(properties.id, row.propertyId), sellerFitsProperty, assignmentStands)).limit(1);
+    .where(and(eq(partners.id, row.partnerId), eq(partners.userId, row.requestedById), eq(properties.id, row.propertyId),
+      inArray(properties.rentalType, NIGHTLY), sql`${properties.maxGuests} >= ${Number(row.guests)}`, sellerFitsProperty, assignmentStands)).limit(1);
   if (!stands) throw new PanelValidationError('conflict');
+  // Primero se reclama la solicitud (con el % de comisión congelado) y después se aparta: si el apartado falla, se
+  // devuelve a pendiente; nunca queda un BlockDate sin una solicitud que lo nombre (releaseOrphanHolds los limpia).
   const blockId = randomUUID();
-  let claimed: { rows: unknown[] };
+  const done = await db.update(sellerRequests).set({ status: 'approved', blockId, commissionPercent: stands.percent,
+    expiresAt: new Date(now.getTime() + HOLD_HOURS * HOUR), ...decided })
+    .where(and(eq(sellerRequests.id, row.id), eq(sellerRequests.status, 'pending'))).returning({ id: sellerRequests.id });
+  if (!done.length) throw new PanelValidationError('conflict');
+  let claimed: { rows: unknown[] } = { rows: [] }, failure: unknown = null;
   try {
     claimed = await db.execute(sql`
       insert into "BlockDate" ("id", "propertyId", "startDate", "endDate", "createdBy")
       select ${blockId}, ${properties.id}, ${start}::date, ${end}::date, ${actor.id}
       from ${properties} where ${and(eq(properties.id, row.propertyId), decidable(actor))} and ${overlapFree(properties.id, start, end)}
       returning "id"`);
-  } catch (error) {
-    if (errorCode(error) === '23P01') throw new PanelValidationError('conflict');
-    throw error;
-  }
-  if (!claimed.rows.length) throw new PanelValidationError('conflict');
-  const done = await db.update(sellerRequests).set({ status: 'approved', blockId, expiresAt: new Date(now.getTime() + HOLD_HOURS * HOUR), ...decided })
-    .where(and(eq(sellerRequests.id, row.id), eq(sellerRequests.status, 'pending'))).returning({ id: sellerRequests.id });
-  if (!done.length) {
-    await db.delete(blockDates).where(eq(blockDates.id, blockId));
+  } catch (error) { failure = error; }
+  if (!claimed.rows.length) {
+    await db.update(sellerRequests).set({ status: 'pending', blockId: null, commissionPercent: null, expiresAt: null, decidedById: null, decidedAt: null })
+      .where(and(eq(sellerRequests.id, row.id), eq(sellerRequests.status, 'approved'), eq(sellerRequests.blockId, blockId)));
+    await db.delete(blockDates).where(eq(blockDates.id, blockId)); // por si el insert sí se guardó y se perdió la respuesta
+    if (failure && errorCode(failure) !== '23P01') throw failure;
     throw new PanelValidationError('conflict');
   }
   await notify(row.id, 'approved');
@@ -162,40 +178,53 @@ export async function releaseSellerRequest(userId: string, requestId: string) {
     .returning({ blockId: sellerRequests.blockId });
   if (!row) throw new AccessError(404);
   if (row.blockId) await db.delete(blockDates).where(eq(blockDates.id, row.blockId));
-  await notify(requestId, 'released');
+  // Solo avisa si había fechas apartadas (liberar una pendiente no le quita nada a nadie y no debe generar correo).
+  if (row.blockId) await notify(requestId, 'released');
   return { status: 'released' as const };
 }
 
 /**
- * Vendida: la solicitud apartada y vigente se vuelve reserva ("Booking" manual, atribuida al vendedor con su % congelado
- * y el desglose inicial de siempre: renta cotizada + limpieza + IVA sugerido) y se borra el apartado.
- * 409 si no está apartada, ya venció o el apartado ya no existe.
+ * Vendida: la solicitud apartada y vigente se vuelve reserva ("Booking" manual, atribuida al vendedor con el % congelado
+ * al aprobar y el desglose inicial de siempre: renta cotizada + limpieza + IVA sugerido) y se borra el apartado.
+ * 409 si no está apartada, ya venció, el apartado ya no existe, el vendedor ya no vale o entró otra reserva encima
+ * (Airbnb lee el .ics cada ~3 h: pudo vender esas noches antes de enterarse del apartado).
  */
 export async function sellSellerRequest(userId: string, requestId: string, now = new Date()) {
-  // Primero se reclama (approved → sold): así ni el vencimiento ni un segundo «vendida» la tocan mientras se crea la reserva.
-  const [row] = await db.update(sellerRequests).set({ status: 'sold' })
+  const bookingId = randomUUID();
+  const sellerStillFits = db.select({ one: sql`1` }).from(partnerProperties)
+    .innerJoin(partners, eq(partners.id, partnerProperties.partnerId))
+    .innerJoin(properties, eq(properties.id, partnerProperties.propertyId))
+    .where(and(eq(partners.id, sellerRequests.partnerId), eq(partners.userId, sellerRequests.requestedById), eq(properties.id, sellerRequests.propertyId),
+      sellerFitsProperty, assignmentStands));
+  // Primero se reclama (approved → sold) con el id de la reserva: ni el vencimiento ni un segundo «vendida» la tocan, y si
+  // la respuesta del insert se pierde, el id guardado dice si la reserva quedó.
+  const [row] = await db.update(sellerRequests).set({ status: 'sold', bookingId })
     .where(and(eq(sellerRequests.id, requestId), eq(sellerRequests.requestedById, userId), eq(sellerRequests.status, 'approved'),
-      gt(sellerRequests.expiresAt, now), sql`exists (select 1 from "BlockDate" hold where hold."id" = ${sellerRequests.blockId})`))
+      gt(sellerRequests.expiresAt, now), sql`exists (select 1 from "BlockDate" hold where hold."id" = ${sellerRequests.blockId})`,
+      sql`not exists (select 1 from "Booking" taken where taken."propertyId" = ${sellerRequests.propertyId}
+        and taken."startDate" < ${sellerRequests.endDate} and taken."endDate" > ${sellerRequests.startDate})`,
+      sql`exists ${sellerStillFits}`))
     .returning({ partnerId: sellerRequests.partnerId, propertyId: sellerRequests.propertyId, start: sellerRequests.startDate,
-      end: sellerRequests.endDate, clientName: sellerRequests.clientName, blockId: sellerRequests.blockId });
+      end: sellerRequests.endDate, clientName: sellerRequests.clientName, blockId: sellerRequests.blockId, percent: sellerRequests.commissionPercent });
   if (!row) throw new PanelValidationError('conflict');
-  const bookingId = randomUUID(), start = String(row.start), end = String(row.end);
+  const start = String(row.start), end = String(row.end);
   try {
-    const [partner] = await db.select({ percent: partners.commissionPercent }).from(partners).where(eq(partners.id, row.partnerId)).limit(1);
     let breakdown: Awaited<ReturnType<typeof initialBreakdown>> | null = null;
     try { breakdown = await initialBreakdown(row.propertyId, start, end); }
     catch (error) { console.error('No se pudo precargar el desglose (la venta sigue):', error); }
     await db.insert(bookings).values({
       id: bookingId, propertyId: row.propertyId, startDate: start, endDate: end, source: 'manual',
-      guestName: row.clientName, guestNameSource: 'manual', referredByPartnerId: row.partnerId, commissionPercent: partner?.percent ?? null,
+      guestName: row.clientName, guestNameSource: 'manual', referredByPartnerId: row.partnerId, commissionPercent: row.percent ?? null,
       ...(breakdown?.rentAmount ? breakdown : {}),
     });
   } catch (error) {
-    await db.update(sellerRequests).set({ status: 'approved' }).where(and(eq(sellerRequests.id, requestId), eq(sellerRequests.status, 'sold')));
+    // Solo se devuelve a «apartada» si la reserva de verdad no quedó (una respuesta perdida no debe permitir vender dos veces).
+    const [saved] = await db.select({ id: bookings.id }).from(bookings).where(eq(bookings.id, bookingId)).limit(1).catch(() => [{ id: bookingId }]);
+    if (!saved) await db.update(sellerRequests).set({ status: 'approved', bookingId: null }).where(and(eq(sellerRequests.id, requestId), eq(sellerRequests.status, 'sold')));
     throw error;
   }
-  if (row.blockId) await db.delete(blockDates).where(eq(blockDates.id, row.blockId));
-  await db.update(sellerRequests).set({ bookingId }).where(eq(sellerRequests.id, requestId));
+  // Si este delete falla, releaseOrphanHolds lo borra después (la solicitud ya no está «apartada»).
+  if (row.blockId) await db.delete(blockDates).where(eq(blockDates.id, row.blockId)).catch(error => console.error('Apartado sin borrar (se limpia solo):', error));
   await notify(requestId, 'sold');
   return { status: 'sold' as const };
 }
@@ -213,6 +242,11 @@ const columns = (locale: string) => ({
 });
 
 /** Mi cuenta: las últimas solicitudes del vendedor. */
+/** Para las páginas: si la tabla de solicitudes falla, la página se muestra igual sin ellas (y queda en el log). */
+export function orEmpty(list: Promise<SellerRequestRow[]>) {
+  return list.catch(error => { console.error('No se pudieron leer las solicitudes de fechas:', error); return [] as SellerRequestRow[]; });
+}
+
 export async function sellerRequestList(userId: string, locale: string, now = new Date()) {
   await releaseExpiredHolds(now);
   const rows = await db.select(columns(locale)).from(sellerRequests)
@@ -239,7 +273,7 @@ function errorCode(error: unknown) {
 type Step = 'requested' | 'approved' | 'rejected' | 'released' | 'sold';
 const subjects: Record<Step, string> = {
   requested: 'Un vendedor pide fechas', approved: 'Fechas aprobadas: apartadas 48 h', rejected: 'Fechas rechazadas',
-  released: 'El vendedor liberó las fechas', sold: 'Vendida: registra el pago de la reserva',
+  released: 'El vendedor liberó las fechas', sold: 'Vendida: revisa los importes y registra el pago de la reserva',
 };
 
 /** Aviso por correo, uno por persona: al vendedor lo que deciden; al propietario y al administrador lo que hace el vendedor. */

@@ -3,7 +3,7 @@ import { panelLandlord } from '@/lib/panel-server';
 import { landlordHouses } from '@/lib/landlord';
 import { landlordSellerOptions } from '@/lib/seller-houses';
 import SellerAssignments from '@/components/panel/SellerAssignments';
-import { deciderRequestList } from '@/lib/seller-requests';
+import { deciderRequestList, orEmpty } from '@/lib/seller-requests';
 import SellerRequestList from '@/components/seller/SellerRequestList';
 
 // T-6128 fase 1: página del propietario. Ve sus casas y quién las administra.
@@ -13,7 +13,7 @@ export default async function LandlordHousesPage({ params }: { params: Promise<{
   const { locale } = await params;
   const landlord = await panelLandlord(locale);
   const t = await getTranslations({ locale, namespace: 'landlord' }), panel = await getTranslations({ locale, namespace: 'panel' });
-  const [houses, sellers, requests] = await Promise.all([landlordHouses(landlord), landlordSellerOptions(landlord), deciderRequestList(landlord, locale)]);
+  const [houses, sellers, requests] = await Promise.all([landlordHouses(landlord), landlordSellerOptions(landlord), orEmpty(deciderRequestList(landlord, locale))]);
   const r = await getTranslations({ locale, namespace: 'sellerRequests' });
   return <section className="space-y-6">
     <h1 className="text-3xl font-semibold">{t('title')}</h1>

@@ -139,9 +139,57 @@ async function main() {
   assert.equal(status(fifth), 'pending');
   run('DELETE FROM "BlockDate" WHERE id = ?', 'manual');
 
+  // 8b. Revisión de seguridad y dinero.
+  // A1: si entra una reserva encima (Airbnb vendió antes de leer el .ics), «vendida» no crea una segunda.
+  const clash = await newRequest('2099-08-01', '2099-08-04');
+  as('owner'); assert.equal((await act(clash, 'approve')).status, 200);
+  run('INSERT INTO "Booking" (id,"propertyId","startDate","endDate",source) VALUES (?,?,?,?,?)', 'air', 'pa', '2099-08-03', '2099-08-05', 'airbnb');
+  as('seller'); assert.equal((await act(clash, 'sold')).status, 409, 'reserva encima');
+  assert.equal(status(clash), 'approved');
+  run('DELETE FROM "Booking" WHERE id = ?', 'air');
+  // M2: si el vendedor dejó de valer después de aprobar, no vende.
+  memory.exec('UPDATE "Partner" SET active = 0 WHERE id = \'v-a\'');
+  as('seller'); assert.equal((await act(clash, 'sold')).status, 409, 'vendedor desactivado');
+  memory.exec('UPDATE "Partner" SET active = 1 WHERE id = \'v-a\'');
+  // M3: el % queda congelado al aprobar; subirlo antes de vender no cambia la comisión.
+  memory.exec('UPDATE "Partner" SET "commissionPercent" = \'25.00\' WHERE id = \'v-a\'');
+  as('seller'); assert.equal((await act(clash, 'sold')).status, 200);
+  memory.exec('UPDATE "Partner" SET "commissionPercent" = \'10.00\' WHERE id = \'v-a\'');
+  const frozen = one('SELECT b."commissionPercent" AS percent FROM "SellerRequest" r JOIN "Booking" b ON b.id = r."bookingId" WHERE r.id = ?', clash);
+  assert.equal(frozen.percent, '10.00');
+  // M1: un apartado que quedó colgado de una solicitud ya no apartada se limpia solo.
+  const cut = await newRequest('2099-08-10', '2099-08-12');
+  as('owner'); assert.equal((await act(cut, 'approve')).status, 200);
+  const cutBlock = one('SELECT "blockId" FROM "SellerRequest" WHERE id = ?', cut).blockId;
+  run('UPDATE "SellerRequest" SET status = ? WHERE id = ?', 'released', cut); // como si el delete se hubiera cortado
+  assert.ok(blocks().includes(cutBlock));
+  await lib.releaseExpiredHolds();
+  assert.ok(!blocks().includes(cutBlock), 'apartado huérfano borrado');
+  // B1: nadie aprueba su propia solicitud (cuenta del vendedor que pasó a ser propietaria de la casa).
+  const self = await newRequest('2099-08-20', '2099-08-22');
+  memory.exec('UPDATE "User" SET role = \'OWNER\' WHERE id = \'seller\''); memory.exec('UPDATE "Property" SET "landlordId" = \'seller\' WHERE id = \'pa\'');
+  as('seller'); assert.equal((await act(self, 'approve')).status, 404, 'autoaprobación');
+  memory.exec('UPDATE "User" SET role = \'CLIENT\' WHERE id = \'seller\''); memory.exec('UPDATE "Property" SET "landlordId" = \'owner\' WHERE id = \'pa\'');
+  // M4: liberar una pendiente no manda correo.
+  mails.length = 0;
+  as('seller'); assert.equal((await act(self, 'release')).status, 200);
+  assert.deepEqual(mails, []);
+
   // 9. Tope de pendientes por vendedor.
   for (let i = 0; i < lib.MAX_PENDING - 1; i++) await newRequest(`2099-05-${String(i * 2 + 1).padStart(2, '0')}`, `2099-05-${String(i * 2 + 2).padStart(2, '0')}`);
   as('seller'); assert.equal((await request(body('2099-06-01', '2099-06-02'))).status, 409, 'tope');
+  // M4: tope en 24 h aunque se liberen las pendientes (pedir → liberar en bucle no llena de correos).
+  for (const row of memory.prepare('SELECT id FROM "SellerRequest" WHERE "requestedById" = ? AND status = ?').all('seller', 'pending')) {
+    if (row.id !== fifth) { as('seller'); assert.equal((await act(row.id, 'release')).status, 200); }
+  }
+  let made = 0;
+  for (let i = 1; i <= lib.MAX_DAILY; i++) {
+    as('seller'); const response = await request(body(`2099-10-${String(i).padStart(2, '0')}`, `2099-10-${String(i + 1).padStart(2, '0')}`));
+    if (response.status === 409) break;
+    assert.equal(response.status, 200); made++;
+    const id = (await response.json()).id; as('seller'); await act(id, 'release');
+  }
+  assert.equal(memory.prepare('SELECT count(*) AS n FROM "SellerRequest" WHERE "requestedById" = ?').get('seller').n, lib.MAX_DAILY, `tope diario (${made} más)`);
 
   // 10. Listas: el vendedor ve las suyas; el propietario y el administrador ven pendientes y apartadas de sus casas.
   assert.equal((await lib.sellerRequestList('seller', 'es')).find(row => row.id === first).status, 'sold');

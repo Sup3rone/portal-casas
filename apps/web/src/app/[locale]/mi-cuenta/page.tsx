@@ -11,7 +11,7 @@ import ReferrerCodes from '@/components/ReferrerCodes';
 import ChangePasswordForm from '@/components/ChangePasswordForm';
 import SellerHouses from '@/components/SellerHouses';
 import { sellerHouses, validStay } from '@/lib/seller-houses';
-import { sellerRequestList } from '@/lib/seller-requests';
+import { orEmpty, sellerRequestList } from '@/lib/seller-requests';
 
 export const metadata = privateMetadata;
 
@@ -74,7 +74,7 @@ export default async function MyAccountPage({ searchParams }: { searchParams?: P
   const query = (await searchParams) ?? {};
   const stay = validStay(query.start, query.end);
   // T-6164: primero las solicitudes (sueltan los apartados vencidos), después la disponibilidad.
-  const requests = await sellerRequestList(userData.id, locale);
+  const requests = await orEmpty(sellerRequestList(userData.id, locale));
   const sold = await sellerHouses(userData.id, locale, stay);
 
   return (

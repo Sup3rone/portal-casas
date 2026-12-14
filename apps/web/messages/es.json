@@ -571,6 +571,9 @@
     "occupied": "El rango cruza fechas ocupadas. Elige otro final.",
     "error": "No se pudo guardar o sincronizar. Revisa la disponibilidad y vuelve a intentar.",
     "saved": "Bloqueo guardado",
+    "airbnbDelay": "Airbnb tarda unas 3 horas en ver este bloqueo. Para cerrarlo ya, bloquea las mismas fechas en Airbnb.",
+    "airbnbOpen": "Abrir el calendario en Airbnb",
+    "airbnbNotifyOwner": "Avisar por WhatsApp para bloquearlo en Airbnb",
     "saving": "Guardando…",
     "block": "Guardar bloqueo",
     "cancel": "Cancelar",
@@ -1274,6 +1277,8 @@
     "closedOn": "Ahora /unete muestra el aviso de no disponible."
   },
   "vendor": {
+    "airbnbDelay": "Airbnb tarda unas 3 horas en ver este apartado. Avisa por WhatsApp para que bloqueen las fechas en Airbnb.",
+    "airbnbNotifyOwner": "Avisar por WhatsApp para bloquearlo en Airbnb",
     "navSell": "Vender",
     "more": "Más",
     "title": "¿Qué está libre?",

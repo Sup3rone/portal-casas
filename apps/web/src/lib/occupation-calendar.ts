@@ -25,11 +25,21 @@ export type CalendarEntry = {
 
 const STAFF = new Set(['ADMIN', 'COLLABORATOR', 'DESIGNER', 'OWNER']); // T-6128: el propietario no es huésped
 const clean = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
+/**
+ * El portal exporta sus bloqueos a Airbnb, pero Airbnb lee ese enlace cada ~3 h (lo decide Airbnb). Mientras tanto,
+ * alguien puede reservar en Airbnb una fecha recién bloqueada aquí. Por eso, al bloquear se ofrece abrir el calendario
+ * de esa casa en Airbnb para bloquearla también allá. El número del anuncio sale del iCal de Airbnb ya conectado
+ * («…/calendar/ical/<número>.ics?s=<token>»); al navegador solo viaja el número, nunca la URL ni su token.
+ */
+export function airbnbCalendarHref(feedUrl: string) {
+  const match = /^(?:https?|webcal):\/\/((?:www\.)?airbnb\.[a-z]{2,3}(?:\.[a-z]{2})?)\/calendar\/ical\/(\d+)\.ics(?:[?#]|$)/i.exec(feedUrl.trim());
+  return match ? `https://${match[1].toLowerCase()}/multicalendar/${match[2]}` : null;
+}
 const stamp = (value: unknown) => { const date = value ? new Date(value as string | Date) : null; return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null; };
 
 export async function occupationCalendar(manager: PropertyManager, locale: string) {
   const title = locale === 'en' ? properties.titleEn : locale === 'fr' ? properties.titleFr : properties.titleEs;
-  const [propiedades, reservations, blocks, failedFeeds, airbnbGuests] = await Promise.all([
+  const [rows, reservations, blocks, failedFeeds, airbnbGuests, feeds] = await Promise.all([
     db.select({ id: properties.id, slug: properties.slug, title, cleaningWhatsapp: properties.cleaningWhatsapp, state: properties.state, destinationCity: properties.destinationCity, city: properties.city }).from(properties).where(managedProperties(manager)).orderBy(asc(properties.slug)),
     db.select({ id: bookings.id, propertyId: bookings.propertyId, start: bookings.startDate, end: bookings.endDate, source: bookings.source, icalKind: bookings.icalKind,
       confirmationCode: bookings.confirmationCode, notedName: bookings.guestName, accountName: users.name, accountRole: users.role, inquiryName: messages.name, referredBy: partners.name })
@@ -46,7 +56,11 @@ export async function occupationCalendar(manager: PropertyManager, locale: strin
     manager.role === 'COLLABORATOR' ? db.select({ code: airbnbTransactions.confirmationCode, name: airbnbTransactions.guestName }).from(airbnbTransactions)
       .where(and(eq(airbnbTransactions.ownerId, manager.id), eq(airbnbTransactions.kind, 'reservation'),
         isNotNull(airbnbTransactions.confirmationCode), isNotNull(airbnbTransactions.guestName))) : [],
+    db.select({ propertyId: icalFeeds.propertyId, url: icalFeeds.url }).from(icalFeeds).where(managedResource(icalFeeds.propertyId, manager)).orderBy(asc(icalFeeds.id)),
   ]);
+  const airbnbHref = new Map<string, string>();
+  for (const feed of feeds) { const href = airbnbCalendarHref(feed.url); if (href && !airbnbHref.has(feed.propertyId)) airbnbHref.set(feed.propertyId, href); }
+  const propiedades = rows.map(row => ({ ...row, airbnbCalendarHref: airbnbHref.get(row.id) ?? null }));
   const feedAlerts = failedFeeds.map(row => ({ propertyId: row.propertyId, source: row.source, error: row.error as string,
     lastSyncedAt: row.lastSyncedAt ? new Date(row.lastSyncedAt).toISOString() : null }));
   const airbnbName = new Map(airbnbGuests.map(row => [row.code as string, clean(row.name)]));
@@ -144,6 +158,7 @@ export async function createCalendarBlock(id: string, input: unknown, manager: P
     returning "id"
   `);
   if (!result.rows.length) throw new AccessError(404);
+  return range;
 }
 
 export async function propertyBlocks(propertyId: string, manager?: PropertyManager) {

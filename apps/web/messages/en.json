@@ -571,6 +571,9 @@
     "occupied": "The range crosses occupied dates. Choose another end date.",
     "error": "Unable to save or sync. Check availability and try again.",
     "saved": "Block saved",
+    "airbnbDelay": "Airbnb takes about 3 hours to see this block. To close it now, block the same dates on Airbnb.",
+    "airbnbOpen": "Open the calendar on Airbnb",
+    "airbnbNotifyOwner": "Send a WhatsApp to block it on Airbnb",
     "saving": "Saving…",
     "block": "Save block",
     "cancel": "Cancel",
@@ -1274,6 +1277,8 @@
     "closedOn": "/unete now shows the not available notice."
   },
   "vendor": {
+    "airbnbDelay": "Airbnb takes about 3 hours to see this hold. Send a WhatsApp so the dates get blocked on Airbnb.",
+    "airbnbNotifyOwner": "Send a WhatsApp to block it on Airbnb",
     "navSell": "Sell",
     "more": "More",
     "title": "What's available?",

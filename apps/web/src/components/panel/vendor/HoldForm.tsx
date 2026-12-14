@@ -11,19 +11,26 @@ const field = 'min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 p
 export default function HoldForm({ propertyId, start, end, guests }: { propertyId: string; start: string; end: string; guests: number }) {
   const t = useTranslations('vendor'), router = useRouter(), id = useId();
   const [status, setStatus] = useState<'idle' | 'busy' | 'held' | 'taken' | 'error'>('idle');
+  const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setStatus('busy');
     try {
-      await panelRequest('/api/panel/vender/apartar', 'POST', { propertyId, start, end, guests,
+      const result = await panelRequest('/api/panel/vender/apartar', 'POST', { propertyId, start, end, guests,
         name: form.get('name'), phone: form.get('phone'), email: form.get('email'), note: form.get('note') });
+      // Airbnb tarda ~3 h en ver el apartado: aviso wa.me a la administradora, si la casa tiene Airbnb y WhatsApp.
+      setOwnerNotice(typeof result?.ownerNotice === 'string' ? result.ownerNotice : null);
       setStatus('held');
       router.refresh();
     } catch (error) { setStatus(panelErrorKey(error) === 'conflict' ? 'taken' : 'error'); }
   }
   if (status === 'held') return <div role="status" className="space-y-2 rounded-2xl border border-green-700 p-4">
     <p className="font-semibold">{t('held')}</p>
+    {ownerNotice && <div className="space-y-1 rounded-lg bg-[#f6ecd9] p-3 text-sm text-[#3d2f12] dark:bg-[#3a2f17] dark:text-[#f3e6c8]">
+      <p>{t('airbnbDelay')}</p>
+      <a href={ownerNotice} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold underline">{t('airbnbNotifyOwner')}</a>
+    </div>}
     <Link href={`/panel/vender/${propertyId}`} className="inline-flex min-h-11 items-center font-semibold text-green-800 dark:text-green-300">{t('holdsTitle')} ›</Link>
   </div>;
   return <form onSubmit={submit} aria-label={t('hold')} className="space-y-3 rounded-2xl border border-gray-200 p-4 dark:border-gray-700">

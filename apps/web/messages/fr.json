@@ -986,6 +986,7 @@
       "FETCH_FAILED": "le lien n’a pas pu être téléchargé",
       "TRUNCATED": "le calendrier est arrivé incomplet",
       "TOO_LARGE": "le fichier du calendrier est trop volumineux",
+      "SAVE_FAILED": "le calendrier a été lu, mais le portail n’a pas pu enregistrer l’un de ses événements ; les dates précédentes sont conservées",
       "EMPTY_FEED": "le calendrier est arrivé vide ; s’il l’est encore lors d’une synchronisation au moins 30 minutes plus tard, les dates futures seront libérées"
     }
   },

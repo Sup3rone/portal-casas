@@ -480,6 +480,7 @@
     "makeDesigner": "Nommer designer (contenu uniquement)",
     "confirmDesigner": "Nommer cet utilisateur designer ? Il pourra modifier les textes, images et vidéos du site (Panneau → Contenu), mais ne verra ni les utilisateurs, ni les mots de passe, ni les logements, ni les réservations, ni les parrains.",
     "makeOwner": "Nommer propriétaire",
+    "confirmOwnerDemote": "Rétablir le rôle client ? Il perd l’accès au panneau, ses logements n’ont plus de propriétaire et les vendeurs qu’il a assignés ne les voient plus.",
     "confirmOwner": "Nommer cet utilisateur propriétaire ? Il ne verra que les logements que vous lui attribuez et ne pourra modifier ni logements, ni réservations, ni tarifs, ni dépenses.",
     "landlordTitle": "Logements de ce propriétaire",
     "landlordHelp": "Cochez les logements dont cette personne est propriétaire. Le gestionnaire ne change pas.",
@@ -1586,6 +1587,9 @@
     "noPrice": "Sans tarif"
   },
   "sellerRequests": {
+    "airbnbDelay": "Airbnb met environ 3 heures à voir cette option. Pour la fermer tout de suite, bloquez les mêmes dates sur Airbnb.",
+    "airbnbOpen": "Ouvrir le calendrier sur Airbnb",
+    "airbnbNotifyOwner": "Prévenir par WhatsApp pour bloquer sur Airbnb",
     "mine": "Mes demandes",
     "incoming": "Demandes des vendeurs",
     "clientName": "Nom du client",

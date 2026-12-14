@@ -14,7 +14,7 @@ export default async function SellerHouses({ houses, locale, stay, requests = []
   const t = await getTranslations({ locale, namespace: 'seller' });
   const money = (value: string | null) => value == null ? t('noPrice') : formatMoney(value, locale);
   const field = 'mt-1 block min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base dark:border-gray-600 dark:bg-gray-800';
-  return <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-900">
+  return <section id="casas-para-vender" className="mt-6 scroll-mt-20 rounded-2xl bg-white p-6 shadow-sm dark:bg-gray-900">
     <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-gray-100">{t('title')}</h2>
     <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">{t('intro')}</p>
     <form method="get" className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

@@ -7,6 +7,8 @@ import { AccessError } from '@/lib/property-access';
 import { PanelValidationError } from '@/lib/panel-validation';
 import { decideSellerRequest, releaseSellerRequest, requireRequestDecider, sellSellerRequest } from '@/lib/seller-requests';
 import { noStore, requestError, revalidateRequestPages } from '@/lib/seller-request-response';
+import { airbnbHoldNotice } from '@/lib/airbnb-owner-notice';
+import { rateLimitLocale } from '@/lib/rate-limit';
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -17,8 +19,15 @@ export async function POST(req: NextRequest, { params }: Context) {
     const action = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length === 1 ? body.action : undefined;
     if (typeof id !== 'string' || !id || id.length > 200 || !['approve', 'reject', 'sold', 'release'].includes(action as string)) throw new PanelValidationError('validation');
     let result;
-    if (action === 'approve' || action === 'reject') result = await decideSellerRequest(await requireRequestDecider(), id, action === 'approve');
-    else {
+    if (action === 'approve' || action === 'reject') {
+      const decider = await requireRequestDecider();
+      const decided = await decideSellerRequest(decider, id, action === 'approve');
+      if (decided.status === 'approved') {
+        // T-6168: Airbnb tarda ~3 h en ver el apartado. El apartado ya quedó: un fallo al armar el aviso no lo deshace.
+        const airbnb = await airbnbHoldNotice(decided.propertyId, decider.id, decided.start, decided.end, rateLimitLocale(req.headers)).catch(() => null);
+        result = { status: decided.status, airbnb };
+      } else result = decided;
+    } else {
       const userId = (await auth())?.user?.id;
       if (!userId) throw new AccessError(401);
       result = action === 'sold' ? await sellSellerRequest(userId, id) : await releaseSellerRequest(userId, id);

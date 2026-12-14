@@ -16,7 +16,7 @@ import { auth } from '@/lib/auth';
 import { AccessError } from './property-access';
 import { PanelValidationError, number, objectBody, text } from './panel-validation';
 import { inquiryToday } from './inquiry-validation';
-import { assignmentStands, sellerFitsProperty, validStay } from './seller-houses';
+import { assignmentStands, sellerFitsProperty, sellerSellable, validStay } from './seller-houses';
 import { initialBreakdown } from './booking-quote';
 import { sendEmail } from '@/lib/mailer';
 import { civilDate, escapeHtml } from './booking-emails';
@@ -28,7 +28,6 @@ export const HOLD_HOURS = 48;
 export const MAX_PENDING = 10;
 export const MAX_DAILY = 20;
 const HOUR = 3_600_000;
-const NIGHTLY = ['nocturna', 'ambas'] as ('nocturna' | 'ambas')[];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type RequestInput = { propertyId: string; start: string; end: string; guests: number; clientName: string };
@@ -78,7 +77,7 @@ export async function createSellerRequest(userId: string, input: RequestInput, n
     .from(partnerProperties)
     .innerJoin(partners, eq(partners.id, partnerProperties.partnerId))
     .innerJoin(properties, eq(properties.id, partnerProperties.propertyId))
-    .where(and(eq(partners.userId, userId), eq(properties.id, input.propertyId), inArray(properties.rentalType, NIGHTLY), sellerFitsProperty, assignmentStands))
+    .where(and(eq(partners.userId, userId), eq(properties.id, input.propertyId), sellerSellable, sellerFitsProperty, assignmentStands))
     .limit(1);
   if (!house) throw new AccessError(404);
   if (input.guests > Number(house.maxGuests)) throw new PanelValidationError('validation');
@@ -143,7 +142,7 @@ export async function decideSellerRequest(actor: RequestDecider, requestId: stri
     .innerJoin(partners, eq(partners.id, partnerProperties.partnerId))
     .innerJoin(properties, eq(properties.id, partnerProperties.propertyId))
     .where(and(eq(partners.id, row.partnerId), eq(partners.userId, row.requestedById), eq(properties.id, row.propertyId),
-      inArray(properties.rentalType, NIGHTLY), sql`${properties.maxGuests} >= ${Number(row.guests)}`, sellerFitsProperty, assignmentStands)).limit(1);
+      sellerSellable, sql`${properties.maxGuests} >= ${Number(row.guests)}`, sellerFitsProperty, assignmentStands)).limit(1);
   if (!stands) throw new PanelValidationError('conflict');
   // Primero se reclama la solicitud (con el % de comisión congelado) y después se aparta: si el apartado falla, se
   // devuelve a pendiente; nunca queda un BlockDate sin una solicitud que lo nombre (releaseOrphanHolds los limpia).
@@ -168,7 +167,8 @@ export async function decideSellerRequest(actor: RequestDecider, requestId: stri
     throw new PanelValidationError('conflict');
   }
   await notify(row.id, 'approved');
-  return { status: 'approved' as const };
+  // T-6168: la ruta arma con esto el aviso de «bloquéalo también en Airbnb»; no viaja al navegador.
+  return { status: 'approved' as const, propertyId: row.propertyId, start, end };
 }
 
 /** El vendedor libera su solicitud (pendiente o apartada): se borra el apartado. 404 si no es suya o ya terminó. */
@@ -195,7 +195,7 @@ export async function sellSellerRequest(userId: string, requestId: string, now =
     .innerJoin(partners, eq(partners.id, partnerProperties.partnerId))
     .innerJoin(properties, eq(properties.id, partnerProperties.propertyId))
     .where(and(eq(partners.id, sellerRequests.partnerId), eq(partners.userId, sellerRequests.requestedById), eq(properties.id, sellerRequests.propertyId),
-      sellerFitsProperty, assignmentStands));
+      sellerSellable, sellerFitsProperty, assignmentStands));
   // Primero se reclama (approved → sold) con el id de la reserva: ni el vencimiento ni un segundo «vendida» la tocan, y si
   // la respuesta del insert se pierde, el id guardado dice si la reserva quedó.
   const [row] = await db.update(sellerRequests).set({ status: 'sold', bookingId })

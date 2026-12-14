@@ -21,6 +21,12 @@ export const sellerFitsProperty = sql`(${partners.active} = true and ${partners.
   and (${partners.ownerId} = ${properties.ownerId} or (${partners.ownerId} is null and exists (
     select 1 from "User" as manager where manager."id" = ${properties.ownerId} and manager."role"::text = 'ADMIN'))))`;
 
+/**
+ * T-6168: el vendedor solo trabaja casas publicadas. El Dueño puede asignar una casa aún no publicada (la deja lista),
+ * pero el vendedor no la ve, no la pide y no se le aprueba ni se le vende hasta que se publique.
+ */
+export const sellerSellable = sql`(${properties.published} = true and ${properties.rentalType}::text in ('nocturna', 'ambas'))`;
+
 /** La asignación sigue en pie: quien la marcó sigue siendo el propietario de la casa, o es ADMIN. */
 export const assignmentStands = sql`exists (
   select 1 from "User" as assigner where assigner."id" = ${partnerProperties.assignedById}
@@ -120,8 +126,8 @@ export async function sellerHouses(userId: string, locale: string, stay: { start
   }).from(partnerProperties)
     .innerJoin(partners, eq(partners.id, partnerProperties.partnerId))
     .innerJoin(properties, eq(properties.id, partnerProperties.propertyId))
-    // Solo renta por noche (como /panel/vender): una casa de renta anual no se cotiza por noches.
-    .where(and(eq(partners.userId, userId), inArray(properties.rentalType, ['nocturna', 'ambas']), sellerFitsProperty, assignmentStands))
+    // Solo casas publicadas de renta por noche (como /panel/vender): una de renta anual no se cotiza por noches.
+    .where(and(eq(partners.userId, userId), sellerSellable, sellerFitsProperty, assignmentStands))
     .orderBy(asc(properties.slug));
   if (!rows.length) return [];
 

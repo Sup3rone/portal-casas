@@ -110,7 +110,9 @@ for (const name of ['users', 'properties', 'messages', 'bookings', 'seasonRates'
   // Sync Airbnb, fase A: enlace del calendario del portal.
   'calendarExports',
   // T-6160: casas que el propietario asigna a cada vendedor.
-  'partnerProperties']) {
+  'partnerProperties',
+  // T-6164: solicitudes de fechas del vendedor.
+  'sellerRequests']) {
   const config = getTableConfig(schema[name]);
   memory.exec(`CREATE TABLE "${config.name}" (${config.columns.map(column => {
     const numeric = /integer|boolean|double/.test(column.getSQLType());
@@ -138,7 +140,10 @@ const client = { query: async (query, values, options) => {
       : entry);
     return `insert into "Media" (${columns}) values (${fields.join(',')})`;
   });
-  const translated = compatible.replace(/::(?:text|date)/g, '').replace(/\$(\d+)/g, (_, n) => {
+  // T-6164: el insert de drizzle manda `default` en las columnas omitidas; las tablas de SQLite no tienen defaults
+  // (salvo los permisos en 0), así que `default` equivale a null aquí.
+  const withDefaults = /^\s*insert into/i.test(compatible) ? compatible.replace(/\bdefault\b(?=\s*[,)])/gi, 'null') : compatible;
+  const translated = withDefaults.replace(/::(?:text|date)/g, '').replace(/\$(\d+)/g, (_, n) => {
     const value = values[Number(n) - 1];
     bindings.push(typeof value === 'boolean' ? Number(value) : value);
     return '?';

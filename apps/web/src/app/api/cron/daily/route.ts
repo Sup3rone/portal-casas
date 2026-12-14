@@ -13,6 +13,7 @@ import { previousMonth } from '@/lib/monthly-report';
 import { runMonthlyReports } from '@/lib/monthly-report-service';
 import { runExpenseReminders } from '@/lib/expense-reminder-service';
 import { syncAllFeeds } from '@/lib/ical-sync-runner';
+import { releaseExpiredHolds } from '@/lib/seller-requests';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -42,6 +43,9 @@ export async function GET(req: NextRequest) {
     out.expenseReminders = summary;
     if (summary.failed) console.error(`Avisos de gastos ${today}: ${summary.failed} envío(s) fallido(s).`);
   } catch (error) { console.error(`Avisos de gastos ${today}: el cron falló antes de enviar.`, error); out.expenseReminders = { error: 'error', day: today }; }
+  // T-6164: red de seguridad del vencimiento de apartados de vendedor (el vencimiento real se aplica al leer).
+  try { out.expiredHolds = await releaseExpiredHolds(); }
+  catch (error) { console.error('Cron diario: no se pudieron vencer los apartados.', error); }
   const failed = (out.ical as { error?: string }).error || (out.monthlyReport as { error?: string } | undefined)?.error
     || (out.expenseReminders as { error?: string }).error;
   return NextResponse.json(out, { status: failed ? 500 : 200, headers: { 'Cache-Control': 'no-store' } });

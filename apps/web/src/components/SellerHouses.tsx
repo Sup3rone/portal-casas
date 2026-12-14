@@ -1,11 +1,16 @@
 // T-6160 (roles, fase 2a): en «Mi cuenta», el vendedor ve las casas que su propietario le asignó y, con fechas,
-// si están libres, el total completo y cuánto sale por noche (sin desglose ni IVA). Todavía no pide fechas (fase 2b).
+// si están libres, el total completo y cuánto sale por noche (sin desglose ni IVA). T-6164 (fase 2b): pide esas fechas
+// para su cliente y ve sus solicitudes (pendiente, apartada 48 h, vendida…).
 // Formulario GET sin JavaScript: las fechas viajan en la URL (?start=&end=) y el servidor vuelve a validar todo.
 import { getTranslations } from 'next-intl/server';
 import type { SellerHouse } from '@/lib/seller-houses';
 import { formatMoney } from '@/lib/booking-breakdown';
+import type { SellerRequestRow } from '@/lib/seller-requests';
+import SellerRequestForm from '@/components/seller/SellerRequestForm';
+import SellerRequestList from '@/components/seller/SellerRequestList';
 
-export default async function SellerHouses({ houses, locale, stay }: { houses: SellerHouse[]; locale: string; stay: { start: string; end: string } | null }) {
+export default async function SellerHouses({ houses, locale, stay, requests = [] }: { houses: SellerHouse[]; locale: string; stay: { start: string; end: string } | null; requests?: SellerRequestRow[] }) {
+  const r = await getTranslations({ locale, namespace: 'sellerRequests' });
   const t = await getTranslations({ locale, namespace: 'seller' });
   const money = (value: string | null) => value == null ? t('noPrice') : formatMoney(value, locale);
   const field = 'mt-1 block min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base dark:border-gray-600 dark:bg-gray-800';
@@ -28,8 +33,11 @@ export default async function SellerHouses({ houses, locale, stay }: { houses: S
             <dt>{t('perNight')}</dt><dd className="text-right">{money(house.perNight)}</dd>
             <dt className="font-semibold">{t('total', { nights: house.nights })}</dt><dd className="text-right font-semibold">{money(house.total)}</dd>
           </dl>}
+          {house.free && stay && house.total != null && <SellerRequestForm propertyId={house.id} start={stay.start} end={stay.end} maxGuests={house.maxGuests} />}
         </>}
       </li>)}
     </ul>
+    <h3 className="mb-2 mt-6 text-lg font-semibold text-gray-900 dark:text-gray-100">{r('mine')}</h3>
+    <SellerRequestList rows={requests} mode="seller" locale={locale} />
   </section>;
 }

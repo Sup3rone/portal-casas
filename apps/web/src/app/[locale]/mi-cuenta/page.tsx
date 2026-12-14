@@ -11,6 +11,7 @@ import ReferrerCodes from '@/components/ReferrerCodes';
 import ChangePasswordForm from '@/components/ChangePasswordForm';
 import SellerHouses from '@/components/SellerHouses';
 import { sellerHouses, validStay } from '@/lib/seller-houses';
+import { orEmpty, sellerRequestList } from '@/lib/seller-requests';
 
 export const metadata = privateMetadata;
 
@@ -72,6 +73,8 @@ export default async function MyAccountPage({ searchParams }: { searchParams?: P
   // T-6160: casas que el propietario le asignó como vendedor (vacío si no es vendedor). Fechas opcionales en la URL.
   const query = (await searchParams) ?? {};
   const stay = validStay(query.start, query.end);
+  // T-6164: primero las solicitudes (sueltan los apartados vencidos), después la disponibilidad.
+  const requests = await orEmpty(sellerRequestList(userData.id, locale));
   const sold = await sellerHouses(userData.id, locale, stay);
 
   return (
@@ -163,7 +166,7 @@ export default async function MyAccountPage({ searchParams }: { searchParams?: P
           </section>
         </div>
         {referrer && <ReferrerCodes summary={referrer} locale={locale} />}
-        {sold.length > 0 && <SellerHouses houses={sold} locale={locale} stay={stay} />}
+        {(sold.length > 0 || requests.length > 0) && <SellerHouses houses={sold} locale={locale} stay={stay} requests={requests} />}
         {/* T-4772: cambiar la contraseña desde la cuenta (pide la actual; avisa por correo). */}
         <ChangePasswordForm />
       </div>

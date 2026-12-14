@@ -4,6 +4,9 @@ import { panelManager } from '@/lib/panel-server';
 import { managedProperties } from '@/lib/property-access';
 import Inquiries from '@/components/panel/Inquiries';
 import { inquiryToday } from '@/lib/inquiry-validation';
+import { getTranslations } from 'next-intl/server';
+import { deciderRequestList, orEmpty } from '@/lib/seller-requests';
+import SellerRequestList from '@/components/seller/SellerRequestList';
 
 // T-5706: Bandeja = «Mis consultas» + «Mensajes» en una sola pantalla (lienzo del rediseño del panel). Las reservas
 // viven en /panel/reservas; /panel/consultas y /panel/mensajes redirigen aquí.
@@ -23,6 +26,17 @@ export default async function PanelInboxPage({ params }: { params: Promise<{ loc
     .innerJoin(properties, eq(messages.propertyId, properties.id)).leftJoin(partners, eq(partners.id, messages.referredByPartnerId))
     .where(managedProperties(manager)).orderBy(desc(messages.createdAt));
   const today = inquiryToday(); // Fecha civil de America/Mexico_City, calculada solo en servidor.
-  return <Inquiries rows={rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString(),
+  // T-6164: quien administra la casa también decide las solicitudes de fechas de los vendedores (solo si hay).
+  const requests = await orEmpty(deciderRequestList({ id: manager.id, role: manager.role }, locale));
+  const r = await getTranslations({ locale, namespace: 'sellerRequests' });
+  const inbox = <Inquiries rows={rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString(),
     isPast: Boolean(row.endDate && /^\d{4}-\d{2}-\d{2}$/.test(row.endDate) && row.endDate < today) }))} />;
+  if (!requests.length) return inbox;
+  return <div className="space-y-6">
+    <section className="space-y-2">
+      <h2 className="text-xl font-semibold">{r('incoming')}</h2>
+      <SellerRequestList rows={requests} mode="decider" locale={locale} />
+    </section>
+    {inbox}
+  </div>;
 }

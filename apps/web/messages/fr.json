@@ -1579,5 +1579,37 @@
     "perNight": "Par nuit",
     "total": "Total ({nights, plural, one {# nuit} other {# nuits}})",
     "noPrice": "Sans tarif"
+  },
+  "sellerRequests": {
+    "mine": "Mes demandes",
+    "incoming": "Demandes des vendeurs",
+    "clientName": "Nom du client",
+    "guests": "Voyageurs",
+    "ask": "Demander ces dates",
+    "sent": "Demande envoyée. Nous vous écrirons quand le propriétaire aura décidé.",
+    "conflict": "Ce n’est plus possible : les dates ont été prises, quelqu’un a déjà décidé ou la réservation provisoire a expiré. Actualisez la page.",
+    "emptySeller": "Vous n’avez pas encore demandé de dates.",
+    "emptyDecider": "Aucune demande en attente.",
+    "guestsCount": "{count, plural, one {# voyageur} other {# voyageurs}}",
+    "client": "Client : {name}",
+    "seller": "Vendeur : {name}",
+    "heldUntil": "Bloquées jusqu’au {when}",
+    "approve": "Approuver et bloquer 48 h",
+    "reject": "Refuser",
+    "sold": "Vendue",
+    "release": "Libérer",
+    "status": {
+      "pending": "En attente du propriétaire",
+      "approved": "Bloquées",
+      "rejected": "Refusée",
+      "sold": "Vendue",
+      "released": "Libérée",
+      "expired": "Expirée sans vente"
+    },
+    "confirm": {
+      "reject": "Refuser cette demande ?",
+      "sold": "Marquer comme vendue ? Une réservation est créée et les dates restent prises.",
+      "release": "Libérer ces dates ? Un autre vendeur pourra les demander."
+    }
   }
 }

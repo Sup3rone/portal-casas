@@ -985,6 +985,7 @@
       "FETCH_FAILED": "the link could not be downloaded",
       "TRUNCATED": "the calendar arrived incomplete",
       "TOO_LARGE": "the calendar file is too large",
+      "SAVE_FAILED": "the calendar was read, but the portal could not save one of its events; previous dates are kept",
       "EMPTY_FEED": "the calendar arrived empty; if it is still empty on a sync 30 minutes or more later, future dates will be released"
     }
   },

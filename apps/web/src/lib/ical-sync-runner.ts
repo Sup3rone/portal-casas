@@ -36,7 +36,7 @@ async function markFeed(feedId: string, ok: boolean, error: string | null, now =
 }
 
 /** T-5674: errores conocidos de lectura (el resto se guarda como FETCH_FAILED, sin detalles de la URL). */
-export const FEED_ERRORS = ['TIMEOUT', 'NOT_A_CALENDAR', 'TRUNCATED', 'TOO_LARGE', 'EMPTY_FEED', 'FETCH_FAILED'] as const;
+export const FEED_ERRORS = ['TIMEOUT', 'NOT_A_CALENDAR', 'TRUNCATED', 'TOO_LARGE', 'EMPTY_FEED', 'FETCH_FAILED', 'SAVE_FAILED'] as const;
 /** T-5674: un feed vacío solo libera fechas si sigue vacío en una lectura separada al menos esto de la primera. */
 export const EMPTY_FEED_CONFIRM_MS = 30 * 60_000;
 
@@ -152,12 +152,30 @@ export async function syncFeed(feed: Feed, scope: SQL, timeoutMs = FEED_TIMEOUT_
 
 const feedColumns = { id: icalFeeds.id, propertyId: icalFeeds.propertyId, url: icalFeeds.url, source: icalFeeds.source };
 
+/**
+ * T-6127: un feed que se leyó bien pero no se pudo GUARDAR (p. ej. un CHECK de la base que rechaza un tipo nuevo,
+ * como pasó del 3 al 13-dic con 'cleaning') queda como fallido con SAVE_FAILED y la corrida sigue con los demás.
+ * Antes ese error cortaba el sync de TODAS las casas. No se retira nada de ese feed: el retiro va después de guardar.
+ * AccessError sí se propaga (el gestor perdió el permiso: comportamiento de T-4680).
+ */
+async function syncOne(feed: Feed, scope: SQL, timeoutMs: number): Promise<FeedResult> {
+  try { return await syncFeed(feed, scope, timeoutMs); }
+  catch (error) {
+    if (error instanceof AccessError) throw error;
+    // Solo la causa de la base (código y restricción); nunca la consulta con sus parámetros ni la URL del feed.
+    const cause = (error as { cause?: { code?: string; constraint?: string } } | null)?.cause;
+    console.error(`iCal: feed ${feed.id} leído pero no guardado (SAVE_FAILED${cause?.code ? ` · ${cause.code}` : ''}${cause?.constraint ? ` · ${cause.constraint}` : ''}); se conservan sus fechas`);
+    await markFeed(feed.id, false, 'SAVE_FAILED');
+    return { feedId: feed.id, status: 'failed', events: 0, removed: 0, kept: 0, error: 'SAVE_FAILED' };
+  }
+}
+
 /** Varias a la vez (máx. `concurrency`) para no agotar el tiempo de la función con muchos feeds. */
 async function syncMany(feeds: Feed[], scope: SQL, concurrency = 4, timeoutMs = FEED_TIMEOUT_MS) {
   const results: FeedResult[] = [];
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, feeds.length) }, async () => {
-    while (next < feeds.length) { const feed = feeds[next++]; results.push(await syncFeed(feed, scope, timeoutMs)); }
+    while (next < feeds.length) { const feed = feeds[next++]; results.push(await syncOne(feed, scope, timeoutMs)); }
   }));
   return {
     feeds: feeds.length, results,

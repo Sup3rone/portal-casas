@@ -573,6 +573,7 @@
     "saved": "Block saved",
     "airbnbDelay": "Airbnb takes about 3 hours to see this block. To close it now, block the same dates on Airbnb.",
     "airbnbOpen": "Open the calendar on Airbnb",
+    "airbnbNotifyOwner": "Notify the property manager on WhatsApp",
     "saving": "Saving…",
     "block": "Save block",
     "cancel": "Cancel",
@@ -1276,6 +1277,8 @@
     "closedOn": "/unete now shows the not available notice."
   },
   "vendor": {
+    "airbnbDelay": "Airbnb takes about 3 hours to see this hold. Let the property manager know so she blocks the dates on Airbnb.",
+    "airbnbNotifyOwner": "Notify the property manager on WhatsApp",
     "navSell": "Sell",
     "more": "More",
     "title": "What's available?",

@@ -574,6 +574,7 @@
     "saved": "Blocage enregistré",
     "airbnbDelay": "Airbnb met environ 3 heures à voir ce blocage. Pour le fermer tout de suite, bloquez les mêmes dates sur Airbnb.",
     "airbnbOpen": "Ouvrir le calendrier sur Airbnb",
+    "airbnbNotifyOwner": "Prévenir la gestionnaire sur WhatsApp",
     "saving": "Enregistrement…",
     "block": "Enregistrer le blocage",
     "cancel": "Annuler",
@@ -1277,6 +1278,8 @@
     "closedOn": "/unete affiche maintenant l’avis de non-disponibilité."
   },
   "vendor": {
+    "airbnbDelay": "Airbnb met environ 3 heures à voir cette réservation. Prévenez la gestionnaire pour qu'elle bloque les dates sur Airbnb.",
+    "airbnbNotifyOwner": "Prévenir la gestionnaire sur WhatsApp",
     "navSell": "Vendre",
     "more": "Plus",
     "title": "Qu'est-ce qui est libre ?",

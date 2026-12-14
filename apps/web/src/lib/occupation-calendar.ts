@@ -158,6 +158,7 @@ export async function createCalendarBlock(id: string, input: unknown, manager: P
     returning "id"
   `);
   if (!result.rows.length) throw new AccessError(404);
+  return range;
 }
 
 export async function propertyBlocks(propertyId: string, manager?: PropertyManager) {

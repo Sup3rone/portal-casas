@@ -1576,11 +1576,8 @@
     "guests": "{count, plural, one {Jusqu’à # voyageur} other {Jusqu’à # voyageurs}}",
     "free": "Libre à ces dates",
     "busy": "Occupé à ces dates",
-    "rent": "Loyer ({nights} nuits)",
-    "cleaning": "Ménage",
-    "taxes": "TVA",
-    "total": "Prix complet",
-    "toConfirm": "À confirmer",
+    "perNight": "Par nuit",
+    "total": "Total ({nights, plural, one {# nuit} other {# nuits}})",
     "noPrice": "Sans tarif"
   }
 }

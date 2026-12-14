@@ -1,5 +1,5 @@
 // T-6160 (roles, fase 2a): en «Mi cuenta», el vendedor ve las casas que su propietario le asignó y, con fechas,
-// si están libres y el precio completo (renta + limpieza + IVA). Todavía no pide fechas (fase 2b).
+// si están libres, el total completo y cuánto sale por noche (sin desglose ni IVA). Todavía no pide fechas (fase 2b).
 // Formulario GET sin JavaScript: las fechas viajan en la URL (?start=&end=) y el servidor vuelve a validar todo.
 import { getTranslations } from 'next-intl/server';
 import type { SellerHouse } from '@/lib/seller-houses';
@@ -25,10 +25,8 @@ export default async function SellerHouses({ houses, locale, stay }: { houses: S
         {house.free !== null && <>
           <p className={`mt-2 text-sm font-semibold ${house.free ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>{t(house.free ? 'free' : 'busy')}</p>
           {house.free && <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-            <dt>{t('rent', { nights: house.nights })}</dt><dd className="text-right">{money(house.rent)}</dd>
-            <dt>{t('cleaning')}</dt><dd className="text-right">{house.cleaning == null ? t('toConfirm') : money(house.cleaning)}</dd>
-            <dt>{t('taxes')}</dt><dd className="text-right">{money(house.taxes)}</dd>
-            <dt className="font-semibold">{t('total')}</dt><dd className="text-right font-semibold">{money(house.total)}</dd>
+            <dt>{t('perNight')}</dt><dd className="text-right">{money(house.perNight)}</dd>
+            <dt className="font-semibold">{t('total', { nights: house.nights })}</dt><dd className="text-right font-semibold">{money(house.total)}</dd>
           </dl>}
         </>}
       </li>)}

@@ -1575,11 +1575,8 @@
     "guests": "{count, plural, one {Up to # guest} other {Up to # guests}}",
     "free": "Free on those dates",
     "busy": "Booked on those dates",
-    "rent": "Rent ({nights} nights)",
-    "cleaning": "Cleaning",
-    "taxes": "VAT",
-    "total": "Full price",
-    "toConfirm": "To be confirmed",
+    "perNight": "Per night",
+    "total": "Total ({nights, plural, one {# night} other {# nights}})",
     "noPrice": "No rate"
   }
 }

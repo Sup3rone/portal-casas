@@ -13,7 +13,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { AccessError, landlordProperties, type PropertyLandlord } from './property-access';
 import { PanelValidationError } from './panel-validation';
 import { quoteStay, type StayPricing } from './stay-quote';
-import { rentFromQuote, suggestedTaxes, breakdownTotal } from './booking-breakdown';
+import { rentFromQuote, suggestedTaxes, breakdownTotal, toCents, centsToAmount } from './booking-breakdown';
 import { stayTooLong } from './vendor-quote';
 
 /** El vendedor ("Partner") puede trabajar la casa ("Property") de la consulta. */
@@ -78,9 +78,20 @@ export type SellerHouse = {
   id: string; slug: string; title: string; maxGuests: number;
   /** null sin fechas elegidas. */
   free: boolean | null;
-  /** Precio completo de la estancia (renta + limpieza + IVA sugerido), en texto con 2 decimales; null = sin precio. */
-  rent: string | null; cleaning: string | null; taxes: string | null; total: string | null; nights: number;
+  /**
+   * Decisión del 14-dic-2026: el vendedor ve SOLO el total completo (renta + limpieza + IVA sugerido, lo que paga el
+   * huésped) y el precio por noche = total ÷ noches. Sin desglose ni IVA. Texto con 2 decimales; null = sin precio.
+   */
+  total: string | null; perNight: string | null; nights: number;
 };
+
+/** total ÷ noches en centavos, redondeado a la mitad hacia arriba (sin flotantes). null si no hay total o noches. */
+export function perNightOf(total: string | null, nights: number): string | null {
+  if (total == null || !Number.isSafeInteger(nights) || nights <= 0) return null;
+  const cents = toCents(total), count = BigInt(nights);
+  const two = BigInt(2);
+  return centsToAmount((cents * two + count) / (count * two));
+}
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // Ida y vuelta (como vendor-quote): Date.parse acepta '2026-02-30' y Postgres lo rechaza con un 500. Año ≥ 1000.
@@ -123,11 +134,12 @@ export async function sellerHouses(userId: string, locale: string, stay: { start
 
   return rows.map(row => {
     const base = { id: row.id, slug: row.slug, title: row.title, maxGuests: Number(row.maxGuests) };
-    if (!stay) return { ...base, free: null, rent: null, cleaning: null, taxes: null, total: null, nights: 0 };
+    if (!stay) return { ...base, free: null, total: null, perNight: null, nights: 0 };
     const quote = quoteStay(stay.start, stay.end, { base: { weekday: row.weekday, weekend: row.weekend }, seasons: byProperty.get(row.id) ?? [] });
     // Sin renta no hay IVA (como vendor-quote): no se muestra el 16 % de la limpieza sola.
     const rent = rentFromQuote(quote?.total), cleaning = rentFromQuote(row.cleaning), taxes = rent == null ? null : suggestedTaxes(rent, cleaning);
     // Sin renta no hay precio completo; la limpieza sin capturar cuenta como 0 (igual que el desglose de la reserva).
-    return { ...base, free: Boolean(Number(row.free)), rent, cleaning, taxes, total: rent ? breakdownTotal([rent, cleaning, taxes]) : null, nights: quote?.nights ?? 0 };
+    const total = rent ? breakdownTotal([rent, cleaning, taxes]) : null, nights = quote?.nights ?? 0;
+    return { ...base, free: Boolean(Number(row.free)), total, perNight: perNightOf(total, nights), nights };
   });
 }

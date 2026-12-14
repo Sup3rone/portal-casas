@@ -18,7 +18,7 @@ partner('v-a2', 'a', 'seller2', 0);     // sin permiso de pedir fechas
 partner('v-b', 'b', 'sellerB');         // vendedor de otro administrador: no vale para pa
 partner('v-nouser', 'a', null);         // sin cuenta ligada
 
-const { landlordSellerOptions, setSellerProperty, sellerHouses, validStay } = load('apps/web/src/lib/seller-houses.ts');
+const { landlordSellerOptions, setSellerProperty, sellerHouses, validStay, perNightOf } = load('apps/web/src/lib/seller-houses.ts');
 const api = load('apps/web/src/app/api/panel/landlord/sellers/route.ts');
 const HousesPage = load('apps/web/src/app/[locale]/panel/mis-casas/page.tsx').default;
 const SellerHouses = load('apps/web/src/components/SellerHouses.tsx').default;
@@ -70,8 +70,14 @@ async function main() {
 
   // 4. Con fechas: libre y precio completo = renta + limpieza + IVA 16 %. Vie 2027-01-01 → dom 03: vie 1000 + sáb 1500.
   houses = await sellerHouses('seller', 'es', validStay('2027-01-01', '2027-01-03'));
-  assert.deepEqual({ free: houses[0].free, nights: houses[0].nights, rent: houses[0].rent, cleaning: houses[0].cleaning, taxes: houses[0].taxes, total: houses[0].total },
-    { free: true, nights: 2, rent: '2500.00', cleaning: '500.00', taxes: '480.00', total: '3480.00' });
+  // El vendedor solo recibe total completo y por noche = total ÷ noches (decisión del 14-dic-2026: sin desglose ni IVA).
+  assert.deepEqual(houses[0], { id: 'pa', slug: 'pa', title: 'pa', maxGuests: 8, free: true, nights: 2, total: '3480.00', perNight: '1740.00' });
+  // Por noche redondeado a centavos (mitad hacia arriba), sin flotantes.
+  assert.equal(perNightOf('100.00', 3), '33.33');
+  assert.equal(perNightOf('45240.00', 3), '15080.00');
+  assert.equal(perNightOf('0.05', 2), '0.03');
+  assert.equal(perNightOf(null, 3), null);
+  assert.equal(perNightOf('10.00', 0), null);
   run('INSERT INTO "BlockDate" (id,"propertyId","startDate","endDate") VALUES (?,?,?,?)', 'blk', 'pa', '2027-01-02', '2027-01-04');
   houses = await sellerHouses('seller', 'es', validStay('2027-01-01', '2027-01-03'));
   assert.equal(houses[0].free, false, 'un bloqueo la ocupa');
@@ -84,7 +90,7 @@ async function main() {
   // Revisión: sin tarifa no hay IVA suelto (como vendor-quote); una casa de renta anual no se muestra al vendedor.
   run('UPDATE "Property" SET "baseWeekendPrice" = NULL WHERE id = ?', 'pa');
   houses = await sellerHouses('seller', 'es', validStay('2027-01-01', '2027-01-03'));
-  assert.deepEqual({ rent: houses[0].rent, taxes: houses[0].taxes, total: houses[0].total }, { rent: null, taxes: null, total: null });
+  assert.deepEqual({ total: houses[0].total, perNight: houses[0].perNight }, { total: null, perNight: null });
   run('UPDATE "Property" SET "baseWeekendPrice" = 1500 WHERE id = ?', 'pa');
   run('UPDATE "Property" SET "rentalType" = ? WHERE id = ?', 'anual', 'pa');
   assert.deepEqual(await sellerHouses('seller', 'es'), [], 'renta anual');
@@ -130,8 +136,10 @@ async function main() {
     assert.ok(page.includes(m.landlord.sellersTitle), `título ${locale}`);
     const stay = validStay('2027-01-01', '2027-01-03');
     const section = render(locale, await SellerHouses({ houses: await sellerHouses('seller', locale, stay), locale, stay }));
-    assert.ok(section.includes(m.seller.free) && section.includes('3') && section.includes(m.seller.total), `vendedor ${locale}`);
-    for (const key of ['title', 'intro', 'start', 'end', 'check', 'pickDates', 'guests', 'free', 'busy', 'rent', 'cleaning', 'taxes', 'total', 'toConfirm', 'noPrice']) assert.ok(m.seller[key], `${locale} seller.${key}`);
+    assert.ok(section.includes(m.seller.free) && section.includes('Total (2 ') && section.includes(m.seller.perNight), `vendedor ${locale}`);
+    assert.ok(section.includes('3') && section.includes('480') && section.includes('740'), `importes ${locale}`);
+    for (const word of ['IVA', 'VAT', 'TVA', '2,500', '2 500', '2500']) assert.ok(!section.includes(word), `sin desglose ${locale}: ${word}`);
+    for (const key of ['title', 'intro', 'start', 'end', 'check', 'pickDates', 'guests', 'free', 'busy', 'perNight', 'total', 'noPrice']) assert.ok(m.seller[key], `${locale} seller.${key}`);
   }
   setLocale('es');
 

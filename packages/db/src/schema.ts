@@ -1,7 +1,7 @@
 import { pgTable, pgEnum, text, timestamp, integer, boolean, date, doublePrecision, varchar, index, unique, foreignKey, primaryKey, check, jsonb, uniqueIndex, numeric } from "drizzle-orm/pg-core";
 import { sql } from 'drizzle-orm';
 
-export const userRoleEnum = pgEnum("UserRole", ["ADMIN", "VIEWER", "CLIENT", "COLLABORATOR", "DESIGNER"]);
+export const userRoleEnum = pgEnum("UserRole", ["ADMIN", "VIEWER", "CLIENT", "COLLABORATOR", "DESIGNER", "OWNER"]);
 export const mediaTypeEnum = pgEnum('MediaType', ['PHOTO', 'VIDEO']);
 
 export const siteContent = pgTable('SiteContent', {
@@ -64,8 +64,12 @@ export const properties = pgTable('Property', {
   cleaningWhatsapp: text('cleaningWhatsapp'),
   // T-5206: precio de limpieza por estancia (MXN). NULL = «por confirmar»; 0 = sin costo.
   cleaningPrice: integer('cleaningPrice'),
+  // T-6128: propietario de la casa (rol OWNER): aprueba fechas y ve ganancias, no edita. ownerId sigue siendo el
+  // ADMINISTRADOR de rentas (quien gestiona la casa en el panel); por eso este nombre aparte. null = sin propietario.
+  landlordId: text('landlordId').references(() => users.id, { onDelete: 'set null' }),
 }, table => [
   index('Property_ownerId_idx').on(table.ownerId),
+  index('Property_landlordId_idx').on(table.landlordId),
   check('Property_section_titles_check', sql`${table.sectionTitles} is null or jsonb_typeof(${table.sectionTitles}) = 'object'`),
   check('Property_destination_pair_check', sql`(${table.state} is null and ${table.destinationCity} is null) or (${table.state} is not null and ${table.destinationCity} is not null and btrim(${table.state}) <> '' and btrim(${table.destinationCity}) <> '')`),
   check('Property_rentalType_check', sql`${table.rentalType} in ('nocturna', 'anual', 'ambas')`),
@@ -112,6 +116,8 @@ export const partners = pgTable('Partner', {
   phone: text('phone'),
   commissionPercent: numeric('commissionPercent', { precision: 5, scale: 2 }).notNull().default('0'),
   active: boolean('active').notNull().default(true),
+  // T-6128: vendedor = referidor que además puede pedir fechas al propietario (fase 2 de T-6128).
+  canRequestDates: boolean('canRequestDates').notNull().default(false),
   // Usuario COLLABORATOR ligado (al conceder el permiso); null = colaborador externo sin cuenta.
   userId: text('userId').references(() => users.id, { onDelete: 'restrict' }),
   // T-4767: dueño (COLLABORATOR) que administra a este referidor; null = alta del ADMIN (solo lo ve el ADMIN).
@@ -294,7 +300,7 @@ export const adminUserAudit = pgTable('AdminUserAudit', {
   createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
 }, table => [
   index('AdminUserAudit_target_created_idx').on(table.targetUserId, table.createdAt),
-  check('AdminUserAudit_action_check', sql`${table.action} in ('ROLE_CHANGE', 'PASSWORD_RESET', 'PUBLICATION_PERMISSION', 'REFERRAL_PERMISSION')`),
+  check('AdminUserAudit_action_check', sql`${table.action} in ('ROLE_CHANGE', 'PASSWORD_RESET', 'PUBLICATION_PERMISSION', 'REFERRAL_PERMISSION', 'LANDLORD_PROPERTIES')`),
 ]);
 
 // Historial sin FK: debe sobrevivir a la eliminación de recursos de negocio.

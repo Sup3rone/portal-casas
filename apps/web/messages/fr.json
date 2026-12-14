@@ -246,6 +246,7 @@
     "panelAdmin": "Panneau admin",
     "panelCollaborator": "Panneau du collaborateur",
     "panelDesigner": "Panneau de contenu",
+    "panelOwner": "Mes logements (propriétaire)",
     "nosotros": "À propos",
     "unete": "Rejoignez-nous"
   },
@@ -478,6 +479,13 @@
     "demote": "Rétablir le rôle client",
     "makeDesigner": "Nommer designer (contenu uniquement)",
     "confirmDesigner": "Nommer cet utilisateur designer ? Il pourra modifier les textes, images et vidéos du site (Panneau → Contenu), mais ne verra ni les utilisateurs, ni les mots de passe, ni les logements, ni les réservations, ni les parrains.",
+    "makeOwner": "Nommer propriétaire",
+    "confirmOwner": "Nommer cet utilisateur propriétaire ? Il ne verra que les logements que vous lui attribuez et ne pourra modifier ni logements, ni réservations, ni tarifs, ni dépenses.",
+    "landlordTitle": "Logements de ce propriétaire",
+    "landlordHelp": "Cochez les logements dont cette personne est propriétaire. Le gestionnaire ne change pas.",
+    "landlordCurrent": "Appartient actuellement à {email}",
+    "landlordSave": "Enregistrer les logements",
+    "confirmLandlordTakeover": "{count, plural, one {# logement coché a déjà un autre propriétaire} other {# logements cochés ont déjà un autre propriétaire}}. Les attribuer à ce propriétaire ?",
     "grantPublication": "Autoriser la publication et la dépublication des logements",
     "revokePublication": "Retirer l’autorisation de publier les logements",
     "reset": "Attribuer un mot de passe temporaire",
@@ -495,6 +503,7 @@
       "CLIENT": "Client",
       "COLLABORATOR": "Collaborateur",
       "DESIGNER": "Designer",
+      "OWNER": "Propriétaire",
       "VIEWER": "Lecteur"
     },
     "grantReferrals": "Autoriser la création de ses propres liens de parrainage",
@@ -753,6 +762,13 @@
     "deactivate": "Désactiver",
     "confirmActivate": "Activer ce partenaire ? Ses liens attribueront de nouveau les réservations.",
     "confirmDeactivate": "Désactiver ce partenaire ? Ses liens n’attribuent plus ; l’historique est conservé.",
+    "vendorOn": "Vendeur : peut demander des dates au propriétaire.",
+    "vendorOff": "Vendeur : ne peut pas demander de dates.",
+    "vendorNeedsAccount": "Pour demander des dates, il faut un compte lié (e-mail du compte du parrain).",
+    "vendorGrant": "Autoriser à demander des dates (vendeur)",
+    "vendorRevoke": "Retirer l’autorisation de demander des dates",
+    "confirmVendorOn": "Autoriser ce parrain à demander des dates au propriétaire ?",
+    "confirmVendorOff": "Retirer à ce parrain l’autorisation de demander des dates ?",
     "empty": "Aucun partenaire pour le moment.",
     "back": "Retour au parrainage",
     "edit": "Informations du partenaire",
@@ -1540,5 +1556,12 @@
     "reportNote": "À part des réservations du site : non ajoutées à leur total et sans commission de parrain. Montants en MXN.",
     "reportEmailLine": "Airbnb (à part) : {count, plural, one {# réservation} other {# réservations}} versées ce mois-ci, net {net}.",
     "reportEmailEstimated": "Airbnb estimé (pas encore de CSV) : {count, plural, one {# réservation} other {# réservations}}, net approx. {net} ; non ajouté."
+  },
+  "landlord": {
+    "title": "Mes logements",
+    "intro": "Voici les logements dont vous êtes propriétaire. Une autre personne les gère ; rien ne se modifie ici.",
+    "empty": "Aucun logement ne vous est encore attribué. Demandez au gestionnaire de les cocher.",
+    "managedBy": "géré par {name}",
+    "comingSoon": "Bientôt, vous verrez ici les demandes de dates des vendeurs et vos revenus."
   }
 }

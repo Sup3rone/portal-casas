@@ -59,6 +59,20 @@ export function PartnerStatusButton({ id, active }: { id: string; active: boolea
   </div>;
 }
 
+/** T-6128: el administrador marca a un referidor como vendedor (puede pedir fechas al propietario; fase 2). */
+export function PartnerVendorButton({ id, canRequestDates, linked }: { id: string; canRequestDates: boolean; linked: boolean }) {
+  const t = useTranslations('referrals'), router = useRouter(), { busy, run, errorText } = useAction();
+  return <div className="space-y-2">
+    <p>{t(canRequestDates ? 'vendorOn' : 'vendorOff')}</p>
+    {!linked && !canRequestDates && <p className="text-sm text-gray-600 dark:text-gray-300">{t('vendorNeedsAccount')}</p>}
+    <button type="button" disabled={busy} className={buttonClass} onClick={() => {
+      if (!window.confirm(t(canRequestDates ? 'confirmVendorOff' : 'confirmVendorOn'))) return;
+      run(async () => { await panelRequest(`/api/panel/partners/${encodeURIComponent(id)}`, 'PATCH', { canRequestDates: !canRequestDates }); router.refresh(); });
+    }}>{t(canRequestDates ? 'vendorRevoke' : 'vendorGrant')}</button>
+    {errorText && <p role="alert">{errorText}</p>}
+  </div>;
+}
+
 /** endpoint: por defecto el del ADMIN; el colaborador usa /api/panel/my-referrals/links. */
 export function ReferralLinkCreator({ partnerId, properties, endpoint }: { partnerId?: string; properties: { id: string; label: string }[]; endpoint?: string }) {
   const t = useTranslations('referrals'), router = useRouter(), { busy, run, errorText } = useAction();

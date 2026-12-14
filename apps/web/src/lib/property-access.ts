@@ -40,6 +40,30 @@ export async function requireContentEditor(): Promise<ContentEditor> {
   return { id: user.id, role: user.role };
 }
 
+// T-6128: el propietario (OWNER) aprueba fechas y ve ganancias de SUS casas ("Property"."landlordId"); no edita nada.
+// No es PropertyManager: requirePropertyManager lo rechaza (403), así que ninguna pantalla ni API de gestión lo deja
+// pasar. El ADMIN también entra aquí y ve todas las casas.
+export type PropertyLandlord = { id: string; role: 'ADMIN' | 'OWNER' };
+export async function requireLandlord(): Promise<PropertyLandlord> {
+  const session = await auth();
+  const id = session?.user?.id;
+  if (!id) throw new AccessError(401);
+  const [user] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, id)).limit(1);
+  if (!user) throw new AccessError(403, 'SESSION_USER_NOT_FOUND');
+  if (user.role !== 'ADMIN' && user.role !== 'OWNER') throw new AccessError(403, 'ROLE_NOT_ALLOWED');
+  return { id: user.id, role: user.role };
+}
+
+/** T-6128: casas del propietario, con el rol revalidado en la consulta (como managedProperties). */
+export function landlordProperties(landlord: PropertyLandlord) {
+  return sql`exists (
+    select 1 from "User" as actor
+    where actor."id" = ${landlord.id}
+      and (actor."role"::text = 'ADMIN' or
+        (actor."role"::text = 'OWNER' and ${properties.landlordId} = actor."id"))
+  )`;
+}
+
 export async function requireAdmin() {
   const manager = await requirePropertyManager();
   if (manager.role !== 'ADMIN') throw new AccessError(403);

@@ -246,6 +246,7 @@
     "panelAdmin": "Panel admin",
     "panelCollaborator": "Panel del colaborador",
     "panelDesigner": "Panel de contenido",
+    "panelOwner": "Mis casas (propietario)",
     "nosotros": "Nosotros",
     "unete": "Únete"
   },
@@ -477,6 +478,13 @@
     "demote": "Revertir a cliente",
     "makeDesigner": "Hacer diseñador (solo contenido)",
     "confirmDesigner": "¿Hacer diseñador a este usuario? Podrá editar textos, imágenes y videos del sitio (Panel → Contenido), pero no verá usuarios, contraseñas, casas, reservas ni referidores.",
+    "makeOwner": "Hacer dueño (propietario)",
+    "confirmOwner": "¿Hacer dueño a este usuario? Verá solo las casas que le marques como suyas; no podrá editar casas, reservas, tarifas ni gastos.",
+    "landlordTitle": "Casas de este propietario",
+    "landlordHelp": "Marca las casas de las que es propietario. Quien las administra no cambia.",
+    "landlordCurrent": "Hoy es de {email}",
+    "landlordSave": "Guardar casas",
+    "confirmLandlordTakeover": "{count, plural, one {# casa marcada ya tiene otro propietario} other {# casas marcadas ya tienen otro propietario}}. ¿Pasarlas a este propietario?",
     "grantPublication": "Permitir publicar y despublicar propiedades",
     "revokePublication": "Quitar permiso de publicar propiedades",
     "reset": "Asignar contraseña temporal",
@@ -494,6 +502,7 @@
       "CLIENT": "Cliente",
       "COLLABORATOR": "Colaborador",
       "DESIGNER": "Diseñador",
+      "OWNER": "Dueño",
       "VIEWER": "Lector"
     },
     "grantReferrals": "Permitir crear sus propios enlaces de referido",
@@ -752,6 +761,13 @@
     "deactivate": "Desactivar",
     "confirmActivate": "¿Activar a este colaborador? Sus enlaces vuelven a atribuir reservas.",
     "confirmDeactivate": "¿Desactivar a este colaborador? Sus enlaces dejan de atribuir; lo ya registrado se conserva.",
+    "vendorOn": "Vendedor: puede pedir fechas al propietario.",
+    "vendorOff": "Vendedor: no puede pedir fechas.",
+    "vendorNeedsAccount": "Para pedir fechas necesita una cuenta ligada (correo de la cuenta del referidor).",
+    "vendorGrant": "Permitir pedir fechas (vendedor)",
+    "vendorRevoke": "Quitar permiso de pedir fechas",
+    "confirmVendorOn": "¿Permitir que este referidor pida fechas al propietario?",
+    "confirmVendorOff": "¿Quitar a este referidor el permiso de pedir fechas?",
     "empty": "Aún no hay colaboradores.",
     "back": "Volver a referidos",
     "edit": "Datos del colaborador",
@@ -1539,5 +1555,12 @@
     "reportNote": "Aparte de las reservas de la página: no se suman a su total ni llevan comisión de referidor. Importes en MXN.",
     "reportEmailLine": "Airbnb (aparte): {count, plural, one {# reserva} other {# reservas}} con pago este mes, neto {net}.",
     "reportEmailEstimated": "Airbnb estimado (sin CSV todavía): {count, plural, one {# reserva} other {# reservas}}, neto aprox. {net}; no se suma."
+  },
+  "landlord": {
+    "title": "Mis casas",
+    "intro": "Estas son las casas de las que eres propietario. Las administra otra persona; aquí no se edita nada.",
+    "empty": "Todavía no tienes casas asignadas. Pídele al administrador que las marque.",
+    "managedBy": "administra {name}",
+    "comingSoon": "Pronto verás aquí las solicitudes de fechas de los vendedores y tus ganancias."
   }
 }

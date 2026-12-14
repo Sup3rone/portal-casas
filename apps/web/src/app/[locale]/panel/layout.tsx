@@ -30,11 +30,15 @@ export default async function PanelLayout({ children, params }: { children: Reac
   // T-5201: la misma lista de enlaces va en el menú de escritorio (md+) y dentro de «Más» de la barra móvil.
   // T-5322: el diseñador solo ve Contenido (ni Vender, ni reservas, ni referidores, ni usuarios).
   const designer = manager.role === 'DESIGNER';
+  // T-6128: el propietario (OWNER) solo ve «Mis casas»; no gestiona casas, reservas, referidores ni usuarios.
+  const owner = manager.role === 'OWNER';
+  const landlord = await getTranslations({ locale, namespace: 'landlord' });
   // T-5704: menú agrupado (Propiedades / Huéspedes / Negocio / Administración) según el lienzo del rediseño; mismos
   // enlaces por rol que antes (las pruebas de acceso leen este bloque).
   const g = 'px-3 pb-1 pt-4 text-xs font-bold uppercase tracking-wide text-[#5c554b] first:pt-0 dark:text-gray-400';
   const l = 'panel-nav-link flex min-h-10 items-center rounded-lg px-3 text-sm';
-  const links = designer ? <Link href="/panel/contenido" className={l}>{content('title')}</Link> : <>
+  const links = designer ? <Link href="/panel/contenido" className={l}>{content('title')}</Link>
+    : owner ? <Link href="/panel/mis-casas" className={l}>{landlord('title')}</Link> : <>
       {manager.role === 'COLLABORATOR' && <>
       <p className={g}>{t('navGroupProperties')}</p>
       <Link href="/panel" className={l}>{t('properties')}</Link>
@@ -66,7 +70,8 @@ export default async function PanelLayout({ children, params }: { children: Reac
   </>;
   // T-5201: en el teléfono, una barra fija con los accesos del vendedor; el resto, en «Más». El ADMIN no tiene
   // Bandeja en el panel, así que su tercer acceso es Reservas.
-  const quick = designer ? [{ href: '/panel/contenido', label: content('title') }] : [
+  const quick = designer ? [{ href: '/panel/contenido', label: content('title') }]
+    : owner ? [{ href: '/panel/mis-casas', label: landlord('title') }] : [
     { href: '/panel/vender', label: vendor('navSell') },
     { href: manager.role === 'ADMIN' ? '/admin/calendario' : '/panel/calendario', label: nav('calendario') },
     manager.role === 'ADMIN' ? { href: '/panel/reservas', label: t('bookings') } : { href: '/panel/bandeja', label: t('inboxTitle') },
@@ -84,7 +89,7 @@ export default async function PanelLayout({ children, params }: { children: Reac
     {/* T-5213: la app instalada (PWA/TWA) necesita el service worker; se registra desde el panel. */}
     <RegisterServiceWorker />
     <nav data-mobile-nav="" aria-label={vendor('mobileNav')} className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-gray-700 dark:bg-gray-900/95">
-      <ul className={`grid ${designer ? 'grid-cols-2' : 'grid-cols-4'}`}>
+      <ul className={`grid ${designer || owner ? 'grid-cols-2' : 'grid-cols-4'}`}>
         {quick.map(item => <li key={item.href}><Link href={item.href} className={tab}>{item.label}</Link></li>)}
         <li>
           <details className="group relative">

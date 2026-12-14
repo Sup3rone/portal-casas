@@ -47,7 +47,7 @@ const optionalText = (value: unknown, max: number) => {
 const codeTaken = () => new Error('Código de referido en uso', { cause: { code: '23505' } });
 
 // userEmail (T-4767): correo de una cuenta YA registrada que verá sus códigos en /mi-cuenta; null = desligar.
-export type PartnerInput = { name: string; email: string | null; phone: string | null; commissionPercent: string; active: boolean; userEmail?: string | null };
+export type PartnerInput = { name: string; email: string | null; phone: string | null; commissionPercent: string; active: boolean; userEmail?: string | null; canRequestDates?: boolean };
 
 /** partial = PATCH: solo valida y devuelve los campos presentes. */
 export function validatePartnerInput(input: unknown, partial = false): Partial<PartnerInput> {
@@ -76,6 +76,11 @@ export function validatePartnerInput(input: unknown, partial = false): Partial<P
     if (typeof value.active !== 'boolean') throw new PanelValidationError('validation');
     out.active = value.active;
   } else if (!partial) out.active = true;
+  // T-6128: vendedor = referidor que puede pedir fechas al propietario. Solo se cambia explícitamente (alta: sin permiso).
+  if ('canRequestDates' in value) {
+    if (typeof value.canRequestDates !== 'boolean') throw new PanelValidationError('validation');
+    out.canRequestDates = value.canRequestDates;
+  }
   if (partial && !Object.keys(out).length) throw new PanelValidationError('validation');
   return out;
 }
@@ -83,6 +88,7 @@ export function validatePartnerInput(input: unknown, partial = false): Partial<P
 const partnerFields = {
   id: partners.id, name: partners.name, email: partners.email, phone: partners.phone,
   commissionPercent: partners.commissionPercent, active: partners.active, createdAt: partners.createdAt, userId: partners.userId, ownerId: partners.ownerId,
+  canRequestDates: partners.canRequestDates, // T-6128
 };
 
 export async function listPartners(manager: PropertyManager) {
@@ -125,7 +131,8 @@ export async function createPartner(input: unknown) {
   const { userEmail, ...value } = validatePartnerInput(input) as PartnerInput, now = new Date();
   const userId = await referrerUserId(userEmail ?? null, manager);
   const ownerId = manager.role === 'COLLABORATOR' ? manager.id : null; // Alta del ADMIN: sin dueño.
-  const [row] = await db.insert(partners).values({ id: crypto.randomUUID(), ...value, userId, ownerId, createdAt: now, updatedAt: now }).returning({ id: partners.id });
+  // T-6128: un referidor nuevo nace sin permiso de pedir fechas salvo que el alta lo pida (explícito, sin DEFAULT).
+  const [row] = await db.insert(partners).values({ id: crypto.randomUUID(), canRequestDates: false, ...value, userId, ownerId, createdAt: now, updatedAt: now }).returning({ id: partners.id });
   return row;
 }
 

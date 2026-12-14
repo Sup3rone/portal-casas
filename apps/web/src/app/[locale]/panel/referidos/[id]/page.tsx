@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { AccessError } from '@/lib/property-access';
 import { getPartner, referralPropertyOptions, referralsPage } from '@/lib/referrals';
-import { PartnerForm, PartnerStatusButton } from '@/components/panel/Referrals';
+import { PartnerForm, PartnerStatusButton, PartnerVendorButton } from '@/components/panel/Referrals';
 import ReferralSections from '@/components/panel/ReferralSections';
 
 export default async function PartnerPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
@@ -27,6 +27,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ locale
       <h2 className="text-xl font-semibold">{t('edit')}</h2>
       <PartnerForm partner={partner} />
       <PartnerStatusButton id={partner.id} active={partner.active} />
+      <PartnerVendorButton id={partner.id} canRequestDates={Boolean(partner.canRequestDates)} linked={Boolean(partner.userId)} />
     </section>
     <ReferralSections locale={locale} partnerId={partner.id} propertyOptions={await referralPropertyOptions(manager)} scope={manager} />
   </section>;

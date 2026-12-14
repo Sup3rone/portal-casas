@@ -246,6 +246,7 @@
     "panelAdmin": "Admin panel",
     "panelCollaborator": "Collaborator panel",
     "panelDesigner": "Content panel",
+    "panelOwner": "My properties (owner)",
     "nosotros": "About us",
     "unete": "Join us"
   },
@@ -477,6 +478,13 @@
     "demote": "Revert to client",
     "makeDesigner": "Make designer (content only)",
     "confirmDesigner": "Make this user a designer? They will be able to edit site texts, images and videos (Panel → Content), but will not see users, passwords, properties, bookings or referrers.",
+    "makeOwner": "Make owner (landlord)",
+    "confirmOwner": "Make this user an owner? They will only see the properties you mark as theirs and cannot edit properties, bookings, rates or expenses.",
+    "landlordTitle": "Properties of this owner",
+    "landlordHelp": "Mark the properties this person owns. Who manages them does not change.",
+    "landlordCurrent": "Currently owned by {email}",
+    "landlordSave": "Save properties",
+    "confirmLandlordTakeover": "{count, plural, one {# marked property already has another owner} other {# marked properties already have another owner}}. Move them to this owner?",
     "grantPublication": "Allow publishing and unpublishing properties",
     "revokePublication": "Remove property publishing permission",
     "reset": "Assign temporary password",
@@ -494,6 +502,7 @@
       "CLIENT": "Client",
       "COLLABORATOR": "Collaborator",
       "DESIGNER": "Designer",
+      "OWNER": "Owner",
       "VIEWER": "Viewer"
     },
     "grantReferrals": "Allow creating their own referral links",
@@ -752,6 +761,13 @@
     "deactivate": "Deactivate",
     "confirmActivate": "Activate this partner? Their links will attribute bookings again.",
     "confirmDeactivate": "Deactivate this partner? Their links stop attributing; existing records are kept.",
+    "vendorOn": "Seller: can request dates from the owner.",
+    "vendorOff": "Seller: cannot request dates.",
+    "vendorNeedsAccount": "To request dates they need a linked account (the referrer account email).",
+    "vendorGrant": "Allow requesting dates (seller)",
+    "vendorRevoke": "Remove permission to request dates",
+    "confirmVendorOn": "Allow this referrer to request dates from the owner?",
+    "confirmVendorOff": "Remove this referrer’s permission to request dates?",
     "empty": "No partners yet.",
     "back": "Back to referrals",
     "edit": "Partner details",
@@ -1539,5 +1555,12 @@
     "reportNote": "Separate from the website bookings: not added to their total and no referrer commission. Amounts in MXN.",
     "reportEmailLine": "Airbnb (separate): {count, plural, one {# booking} other {# bookings}} paid out this month, net {net}.",
     "reportEmailEstimated": "Airbnb estimated (no CSV yet): {count, plural, one {# booking} other {# bookings}}, net approx. {net}; not added."
+  },
+  "landlord": {
+    "title": "My properties",
+    "intro": "These are the properties you own. Someone else manages them; nothing is edited here.",
+    "empty": "You have no properties assigned yet. Ask the administrator to mark them.",
+    "managedBy": "managed by {name}",
+    "comingSoon": "Soon you will see sellers’ date requests and your earnings here."
   }
 }

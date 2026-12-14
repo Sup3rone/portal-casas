@@ -103,8 +103,8 @@ export async function mutateAdminUser(id: string, input: unknown) {
   const referralChange = value.action === 'referrals'; // T-4736
   if (roleChange && (actor.id === id || target.role === 'ADMIN')) throw new AccessError(403);
   // T-5322: DESIGNER (diseñador) se asigna y se retira igual que COLLABORATOR; nunca ADMIN.
-  // T-6128: OWNER (propietario) igual. Al quitarle el rol sus casas conservan "landlordId", pero el filtro
-  // (landlordProperties) exige el rol OWNER vigente: deja de verlas. Si vuelve a ser OWNER, las recupera.
+  // T-6128: OWNER (propietario) igual. Al quitarle el rol, sus casas quedan sin propietario en el MISMO statement
+  // (revisión de seguridad): si vuelve a ser OWNER no las recupera solo; el ADMIN las marca de nuevo.
   if (roleChange && (!['CLIENT', 'COLLABORATOR', 'DESIGNER', 'OWNER'].includes(String(value.role)) || !['CLIENT', 'COLLABORATOR', 'DESIGNER', 'OWNER', 'VIEWER'].includes(target.role))) {
     throw new PanelValidationError('validation');
   }
@@ -136,7 +136,9 @@ export async function mutateAdminUser(id: string, input: unknown) {
         and exists (select 1 from "User" actor where actor."id" = ${actor.id} and actor."role"::text = 'ADMIN')
         ${restriction}
       returning target."id"
-    )${partner}, logged as (
+    )${partner}${roleChange && target.role === 'OWNER' ? sql`, unowned as (
+      update "Property" p set "landlordId" = null from changed where p."landlordId" = changed."id" returning p."id"
+    )` : sql``}, logged as (
       insert into "AdminUserAudit" ("id", "actorId", "targetUserId", "action", "previousRole", "newRole")
       select ${randomUUID()}, ${actor.id}, changed."id", ${roleChange ? 'ROLE_CHANGE' : publicationChange ? 'PUBLICATION_PERMISSION' : referralChange ? 'REFERRAL_PERMISSION' : 'PASSWORD_RESET'},
         ${target.role}, ${roleChange ? value.role as string : target.role} from changed returning "id"

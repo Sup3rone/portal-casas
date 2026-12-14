@@ -98,7 +98,13 @@ async function main() {
   assert.equal((await patch('client', { action: 'role', role: 'OWNER' })).status, 200);
   assert.ok(statements[0].params.includes('OWNER') && statements[0].params.includes('ROLE_CHANGE'));
   assert.ok(statements[0].sql.includes("target.\"role\"::text in ('CLIENT', 'COLLABORATOR', 'DESIGNER', 'OWNER', 'VIEWER')"));
+  statements = [];
   assert.equal((await patch('owner', { action: 'role', role: 'CLIENT' })).status, 200);
+  // Al dejar de ser OWNER, sus casas quedan sin propietario en el mismo statement (no las recupera solo).
+  assert.match(statements[0].sql, /update "Property" p set "landlordId" = null from changed where p\."landlordId" = changed\."id"/);
+  statements = [];
+  assert.equal((await patch('client', { action: 'role', role: 'COLLABORATOR' })).status, 200);
+  assert.ok(!statements[0].sql.includes('"landlordId"'), 'otros cambios de rol no tocan propietarios');
   assert.equal((await patch('owner', { action: 'role', role: 'OWNER' })).status, 400); // mismo rol
   assert.equal((await patch('admin', { action: 'role', role: 'OWNER' })).status, 403);
 

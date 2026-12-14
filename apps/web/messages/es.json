@@ -571,6 +571,8 @@
     "occupied": "El rango cruza fechas ocupadas. Elige otro final.",
     "error": "No se pudo guardar o sincronizar. Revisa la disponibilidad y vuelve a intentar.",
     "saved": "Bloqueo guardado",
+    "airbnbDelay": "Airbnb tarda unas 3 horas en ver este bloqueo. Para cerrarlo ya, bloquea las mismas fechas en Airbnb.",
+    "airbnbOpen": "Abrir el calendario en Airbnb",
     "saving": "Guardando…",
     "block": "Guardar bloqueo",
     "cancel": "Cancelar",

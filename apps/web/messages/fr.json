@@ -572,6 +572,8 @@
     "occupied": "La période traverse des dates occupées. Choisissez une autre date de fin.",
     "error": "Impossible d’enregistrer ou de synchroniser. Vérifiez la disponibilité et réessayez.",
     "saved": "Blocage enregistré",
+    "airbnbDelay": "Airbnb met environ 3 heures à voir ce blocage. Pour le fermer tout de suite, bloquez les mêmes dates sur Airbnb.",
+    "airbnbOpen": "Ouvrir le calendrier sur Airbnb",
     "saving": "Enregistrement…",
     "block": "Enregistrer le blocage",
     "cancel": "Annuler",

@@ -5,7 +5,7 @@ import { useRouter } from '@/i18n/navigation';
 import { propertyLocation } from '@/lib/destinations';
 import { cleaningNoticeHref, isCleaningNoticeBooking, noticeDate } from '@/lib/cleaning-notice';
 
-type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?: string | null; state?: string | null; destinationCity?: string | null; city?: string | null };
+type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?: string | null; state?: string | null; destinationCity?: string | null; city?: string | null; /** Calendario de esa casa en Airbnb, si tiene su iCal conectado. */ airbnbCalendarHref?: string | null };
 type FeedAlert = { propertyId: string; source: string; error: string; lastSyncedAt: string | null };
 /** Fila del calendario (lib/occupation-calendar.ts, CalendarEntry). Los campos nuevos son opcionales: sin ellos se ve como antes. */
 type Booking = { id?: string; propertyId: string; start: string; end: string; source: string; icalKind?: string | null; guestName: string | null;
@@ -158,6 +158,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   const [removed, setRemoved] = useState<string[]>([]);
   const [legendOpen, setLegendOpen] = useState(false);
   const [today, setToday] = useState('');
+  const [airbnbReminder, setAirbnbReminder] = useState<string | null>(null);
   const visibleBookings = bookings.filter(b => !isRemovableBlock(b) || !removed.includes(removalKey(b)!)).sort(byDayPriority);
   const formatDate = (day: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(day + 'T12:00:00'));
   const longDate = (day: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(day + 'T12:00:00'));
@@ -211,7 +212,7 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   }
   function choose(id: string, day: string) {
     setDetail(null);
-    setMessage('');
+    setMessage(''); setAirbnbReminder(null);
     if (!selection || selection.id !== id || selection.end || day <= selection.start) { setSelection({ id, start: day, end: '' }); return; }
     if (visibleBookings.some(b => b.propertyId === id && b.start < day && b.end > selection.start)) { setMessage(t('occupied')); return; }
     setSelection({ ...selection, end: day });
@@ -222,7 +223,8 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
     try {
       const response = await fetch('/api/properties/' + encodeURIComponent(selection.id) + '/calendar-blocks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate: selection.start, endDate: selection.end }) });
       if (!response.ok) throw new Error(t('error'));
-      setSelection(null); setMessage(t('saved')); router.refresh();
+      // Airbnb tarda ~3 h en leer el bloqueo exportado: se ofrece bloquearlo también allá ya.
+      setSelection(null); setMessage(t('saved')); setAirbnbReminder(selectionProperty?.airbnbCalendarHref ?? null); router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : t('error')); } finally { setBusy(false); }
   }
   async function sync() {
@@ -360,8 +362,12 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
         </div>
       </>; })()}
     {/* Avisos y bloqueo en curso: flotan abajo para que se vean sin bajar hasta el final de la lista de casas. */}
-    {(message || (selection && selectionProperty)) && <div className="pointer-events-none fixed inset-x-3 bottom-3 z-30 flex flex-col items-center gap-2 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))]">
+    {(message || airbnbReminder || (selection && selectionProperty)) && <div className="pointer-events-none fixed inset-x-3 bottom-3 z-30 flex flex-col items-center gap-2 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))]">
       {message && <p role="status" style={{ boxShadow: '0 12px 32px rgb(40 28 20 / 22%)' }} className="pointer-events-auto flex max-w-lg items-center gap-3 rounded-2xl border border-gray-300 bg-white px-4 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"><span className="min-w-0">{message}</span><button type="button" onClick={() => setMessage('')} className="min-h-11 shrink-0 px-3 underline">{t('dismissNotice')}</button></p>}
+      {airbnbReminder && <p role="status" style={{ boxShadow: '0 12px 32px rgb(40 28 20 / 22%)' }} className="pointer-events-auto flex max-w-lg flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[#8a6a2a] bg-[#f6ecd9] px-4 py-2 text-sm text-[#3d2f12] dark:border-[#e6d6b2] dark:bg-[#3a2f17] dark:text-[#f3e6c8]">
+        <span className="min-w-0 flex-1">{t('airbnbDelay')}</span>
+        <a href={airbnbReminder} target="_blank" rel="noopener noreferrer" className="min-h-11 inline-flex shrink-0 items-center font-bold underline">{t('airbnbOpen')}</a>
+        <button type="button" onClick={() => setAirbnbReminder(null)} className="min-h-11 shrink-0 px-3 underline">{t('dismissNotice')}</button></p>}
       {selection && selectionProperty && <div style={{ boxShadow: '0 12px 32px rgb(40 28 20 / 22%)' }} className="pointer-events-auto flex max-w-2xl flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm dark:border-gray-600 dark:bg-gray-900">
         <p className="min-w-0"><strong>{selectionProperty.title ?? selectionProperty.slug}</strong><br />{selection.end ? t('selectionRange', { start: formatDate(selection.start), end: formatDate(selection.end), count: stayNights(selection) }) : t('selectionStart', { start: formatDate(selection.start) })}</p>
         <div className="flex gap-2">

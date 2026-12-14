@@ -102,7 +102,7 @@ async function main() {
   const patch = (id, body) => userApi.PATCH(json('http://localhost/x', 'PATCH', { confirmed: true, ...body }), { params: Promise.resolve({ id }) });
   assert.equal((await patch('client', { action: 'role', role: 'DESIGNER' })).status, 200);
   assert.ok(statements[0].params.includes('DESIGNER') && statements[0].params.includes('ROLE_CHANGE'));
-  assert.ok(statements[0].sql.includes("target.\"role\"::text in ('CLIENT', 'COLLABORATOR', 'DESIGNER', 'VIEWER')"));
+  assert.ok(statements[0].sql.includes("target.\"role\"::text in ('CLIENT', 'COLLABORATOR', 'DESIGNER', 'OWNER', 'VIEWER')")); // T-6128: + OWNER
   assert.equal((await patch('designer', { action: 'role', role: 'CLIENT' })).status, 200);
   assert.equal((await patch('designer', { action: 'password' })).status, 200); // el ADMIN sí puede resetear a un diseñador
   assert.equal((await patch('designer', { action: 'role', role: 'DESIGNER' })).status, 400); // mismo rol

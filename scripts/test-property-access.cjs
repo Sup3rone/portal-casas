@@ -112,7 +112,7 @@ for (const name of ['users', 'properties', 'messages', 'bookings', 'seasonRates'
   const config = getTableConfig(schema[name]);
   memory.exec(`CREATE TABLE "${config.name}" (${config.columns.map(column => {
     const numeric = /integer|boolean|double/.test(column.getSQLType());
-    const defaultValue = ['canPublishProperties', 'canCreateReferralLinks'].includes(column.name) ? ' DEFAULT 0' : '';
+    const defaultValue = ['canPublishProperties', 'canCreateReferralLinks', 'canRequestDates'].includes(column.name) ? ' DEFAULT 0' : '';
     return `"${column.name}" ${numeric ? 'REAL' : 'TEXT'}${defaultValue}${column.primary ? ' PRIMARY KEY' : ''}`;
   }).join(', ')}${config.primaryKeys.map(key => `, PRIMARY KEY (${key.columns.map(column => `"${column.name}"`).join(', ')})`).join('')})`);
 }

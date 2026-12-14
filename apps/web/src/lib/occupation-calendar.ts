@@ -23,7 +23,7 @@ export type CalendarEntry = {
   blockId?: string; blockedBy: string | null; hold: boolean; holdFor: string | null; createdAt: string | null;
 };
 
-const STAFF = new Set(['ADMIN', 'COLLABORATOR', 'DESIGNER']);
+const STAFF = new Set(['ADMIN', 'COLLABORATOR', 'DESIGNER', 'OWNER']); // T-6128: el propietario no es huésped
 const clean = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
 const stamp = (value: unknown) => { const date = value ? new Date(value as string | Date) : null; return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null; };
 

@@ -1,15 +1,17 @@
 import 'server-only';
 // T-6169: cobro por transferencia SPEI con validación del CEP de Banxico.
-// Flujo: el ADMIN crea el cobro (folio, monto en centavos, la CLABE donde se paga) y copia el enlace secreto
+// Cobro por casa: cada colaborador (Property.ownerId) captura la CLABE de SUS casas y crea, ve y decide SUS cobros; el
+// ADMIN administra el sitio y no toca el dinero de otros (si una casa es suya, es su colaborador). Ver `requireOwnProperty`.
+// Flujo: el colaborador crea el cobro de una casa (folio, monto en centavos; se paga a la CLABE vigente de la casa) y copia el enlace secreto
 // /pago/<token>. El cliente transfiere, sube su comprobante con la clave de rastreo → «verificando». Se consulta a Banxico
 // cuando toca (al consultar la pantalla de estado y con el cron externo); con CEP que cuadra (cuenta propia y monto exacto)
-// → «pagado»; si en 24 h no aparece, si no cuadra o si Banxico falla seguido → «revision_manual». El ADMIN aprueba o
+// → «pagado»; si en 24 h no aparece, si no cuadra o si Banxico falla seguido → «revision_manual». El colaborador aprueba o
 // rechaza (rechazar devuelve el cobro a «pendiente_pago» para un comprobante corregido). Cada cambio deja su evento.
 // Transiciones condicionales (where status = …): dos consultas a la vez nunca pagan dos veces ni pisan una decisión.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { put, get, del } from '@vercel/blob';
-import { bankAccounts, db, paymentEvents, paymentOrders, paymentProofs, paymentStatuses, users } from '@portal/db';
+import { bankAccounts, db, paymentEvents, paymentOrders, paymentProofs, paymentStatuses, properties, users } from '@portal/db';
 import { sendEmail } from '@/lib/mailer';
 import { escapeHtml } from './booking-emails';
 import { localizedUrl } from './seo';
@@ -29,6 +31,7 @@ const FOLIO_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newFolio() { return 'AL' + [...randomBytes(8)].map(byte => FOLIO_CHARS[byte % FOLIO_CHARS.length]).join(''); }
 function newToken() { return randomBytes(24).toString('base64url'); }
 export function paymentPath(token: string) { return `/pago/${token}`; }
+const errorCode = (error: unknown) => { const value = error as { code?: unknown; cause?: { code?: unknown } } | null; return String(value?.code ?? value?.cause?.code ?? ''); };
 /** Primer día (México) en que puede haberse hecho la transferencia de un cobro: el día anterior a crearlo. */
 const notBefore = (createdAt: Date | string) => inquiryToday(new Date(new Date(createdAt).getTime() - 86_400_000));
 
@@ -38,7 +41,7 @@ async function logEvent(orderId: string, fromStatus: string | null, toStatus: st
 
 /** Cambia el estado solo si sigue en `from`. Devuelve si ganó. */
 /** Con `proofId`, además ese comprobante tiene que seguir vigente: una consulta vieja a Banxico (de un comprobante que el
- *  ADMIN rechazó mientras tanto) no decide sobre el comprobante nuevo. */
+ *  colaborador rechazó mientras tanto) no decide sobre el comprobante nuevo. */
 async function transition(orderId: string, from: PaymentStatus[], to: PaymentStatus, actorId: string | null, note: string | null, now: Date, extra: Partial<typeof paymentOrders.$inferInsert> = {}, proofId?: string) {
   const [current] = await db.select({ status: paymentOrders.status }).from(paymentOrders).where(eq(paymentOrders.id, orderId)).limit(1);
   if (!current || !from.includes(current.status)) return false;
@@ -50,35 +53,76 @@ async function transition(orderId: string, from: PaymentStatus[], to: PaymentSta
   return true;
 }
 
-// ───────────── Cuentas (CLABEs) ─────────────
-export async function listAccounts() {
-  return db.select().from(bankAccounts).orderBy(desc(bankAccounts.active), asc(bankAccounts.bankName));
+// ───────────── Permisos: solo el colaborador de la casa ─────────────
+type Actor = Pick<PropertyManager, 'id'>;
+/** Las casas de las que este usuario es el colaborador. Más estricto que `managedProperties`: el ADMIN no entra a las ajenas. */
+const ownPropertyIds = (actor: Actor) => db.select({ id: properties.id }).from(properties).where(eq(properties.ownerId, actor.id));
+const ownsAccount = (actor: Actor) => inArray(bankAccounts.propertyId, ownPropertyIds(actor));
+async function requireOwnProperty(actor: Actor, propertyId: unknown) {
+  const [property] = typeof propertyId === 'string' && propertyId
+    ? await db.select({ id: properties.id }).from(properties).where(and(eq(properties.id, propertyId), eq(properties.ownerId, actor.id))).limit(1) : [];
+  if (!property) throw new AccessError(404);
+  return property.id;
 }
-export async function createAccount(input: unknown) {
+/** El cobro existe y es de una casa de este colaborador; si no, 404 (no se revela si existe). */
+async function requireOwnOrder(actor: Actor, orderId: string) {
+  const [row] = await db.select({ id: paymentOrders.id }).from(paymentOrders).innerJoin(bankAccounts, eq(bankAccounts.id, paymentOrders.bankAccountId))
+    .where(and(eq(paymentOrders.id, orderId), ownsAccount(actor))).limit(1);
+  if (!row) throw new AccessError(404);
+}
+
+// ───────────── Cuenta (CLABE) de cada casa ─────────────
+export async function propertyAccount(actor: Actor, propertyId: string) {
+  const id = await requireOwnProperty(actor, propertyId);
+  const [account] = await db.select({ bankName: bankAccounts.bankName, holder: bankAccounts.holder, clabe: bankAccounts.clabe }).from(bankAccounts)
+    .where(and(eq(bankAccounts.propertyId, id), eq(bankAccounts.active, true))).limit(1);
+  return account ?? null;
+}
+/** Guardar = la cuenta vigente se desactiva y se crea la nueva (los cobros ya hechos conservan la suya). */
+export async function setPropertyAccount(actor: Actor, propertyId: string, input: unknown, now = new Date()) {
+  const id = await requireOwnProperty(actor, propertyId);
   const body = input && typeof input === 'object' ? input as Record<string, unknown> : {};
   const clabe = typeof body.clabe === 'string' ? body.clabe.replace(/\s/g, '') : '';
   const holder = typeof body.holder === 'string' ? body.holder.trim() : '';
   if (!validClabe(clabe)) throw new PaymentError('INVALID_CLABE');
   if (!holder || holder.length > 120) throw new PaymentError('INVALID_PAYMENT_DATA');
-  const [existing] = await db.select({ id: bankAccounts.id }).from(bankAccounts).where(eq(bankAccounts.clabe, clabe)).limit(1);
-  if (existing) throw new PaymentError('DUPLICATE_CLABE');
-  const id = randomUUID();
-  await db.insert(bankAccounts).values({ id, bankName: clabeBankName(clabe)!, holder, clabe, active: true, createdAt: new Date() });
-  return { id };
+  const [current] = await db.select({ id: bankAccounts.id, holder: bankAccounts.holder, clabe: bankAccounts.clabe }).from(bankAccounts)
+    .where(and(eq(bankAccounts.propertyId, id), eq(bankAccounts.active, true))).limit(1);
+  if (current && current.clabe === clabe && current.holder === holder) return { bankName: clabeBankName(clabe)!, holder, clabe };
+  if (current) await db.update(bankAccounts).set({ active: false }).where(and(eq(bankAccounts.id, current.id), eq(bankAccounts.active, true)));
+  try {
+    await db.insert(bankAccounts).values({ id: randomUUID(), bankName: clabeBankName(clabe)!, holder, clabe, propertyId: id, createdById: actor.id, active: true, createdAt: now });
+  } catch (error) {
+    // 23505 = otra captura de la misma casa ganó al mismo tiempo (índice único): esa queda. Cualquier otro fallo: se
+    // devuelve la cuenta anterior (sin pisar una que ya esté activa) para que la casa no se quede sin cuenta.
+    if (errorCode(error) === '23505') throw new PaymentError('DUPLICATE_CLABE');
+    if (current) await db.update(bankAccounts).set({ active: true }).where(and(eq(bankAccounts.id, current.id),
+      sql`not exists (select 1 from "BankAccount" where "propertyId" = ${id} and "active")`)).catch(() => undefined);
+    throw error;
+  }
+  return { bankName: clabeBankName(clabe)!, holder, clabe };
 }
-export async function setAccountActive(id: string, active: boolean) {
-  const rows = await db.update(bankAccounts).set({ active }).where(eq(bankAccounts.id, id)).returning({ id: bankAccounts.id });
-  if (!rows.length) throw new AccessError(404);
+/** Quitar la cuenta: la casa deja de poder cobrar (los cobros abiertos siguen con su cuenta). */
+export async function removePropertyAccount(actor: Actor, propertyId: string) {
+  const id = await requireOwnProperty(actor, propertyId);
+  await db.update(bankAccounts).set({ active: false }).where(and(eq(bankAccounts.propertyId, id), eq(bankAccounts.active, true)));
+}
+/** Para «Nuevo cobro»: las casas del colaborador, con su cuenta vigente si la tienen. */
+export async function chargeableProperties(actor: Actor) {
+  return db.select({ id: properties.id, title: properties.titleEs, slug: properties.slug, bankName: bankAccounts.bankName, clabe: bankAccounts.clabe })
+    .from(properties).leftJoin(bankAccounts, and(eq(bankAccounts.propertyId, properties.id), eq(bankAccounts.active, true)))
+    .where(eq(properties.ownerId, actor.id)).orderBy(asc(properties.titleEs));
 }
 
-// ───────────── Cobros (ADMIN) ─────────────
+// ───────────── Cobros (colaborador de la casa) ─────────────
 export async function createOrder(admin: PropertyManager, input: unknown, now = new Date()) {
   const body = input && typeof input === 'object' ? input as Record<string, unknown> : {};
   const amountCents = parseAmount(body.amount);
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   if (!description || description.length > 200) throw new PaymentError('INVALID_PAYMENT_DATA');
+  const propertyId = await requireOwnProperty(admin, body.propertyId);
   const [account] = await db.select({ id: bankAccounts.id }).from(bankAccounts)
-    .where(and(eq(bankAccounts.id, String(body.bankAccountId ?? '')), eq(bankAccounts.active, true))).limit(1);
+    .where(and(eq(bankAccounts.propertyId, propertyId), eq(bankAccounts.active, true))).limit(1);
   if (!account) throw new PaymentError('NO_ACCOUNT');
   const id = randomUUID(), token = newToken(), folio = newFolio();
   await db.insert(paymentOrders).values({
@@ -91,6 +135,7 @@ export async function createOrder(admin: PropertyManager, input: unknown, now = 
 
 /** Nuevo enlace: el anterior deja de servir (el token no se guarda, así que no se puede volver a mostrar). */
 export async function relinkOrder(admin: PropertyManager, orderId: string, now = new Date()) {
+  await requireOwnOrder(admin, orderId);
   const token = newToken();
   const rows = await db.update(paymentOrders).set({ tokenHash: hashToken(token) }).where(eq(paymentOrders.id, orderId)).returning({ status: paymentOrders.status });
   if (!rows.length) throw new AccessError(404);
@@ -98,16 +143,24 @@ export async function relinkOrder(admin: PropertyManager, orderId: string, now =
   return { token, path: paymentPath(token) };
 }
 
-export async function listOrders(status: string) {
+export async function listOrders(actor: Actor, status: string) {
   const filter = (paymentStatuses as readonly string[]).includes(status) ? eq(paymentOrders.status, status as PaymentStatus) : undefined;
   return db.select({ id: paymentOrders.id, folio: paymentOrders.folio, amountCents: paymentOrders.amountCents, description: paymentOrders.description,
-    status: paymentOrders.status, createdAt: paymentOrders.createdAt, paidAt: paymentOrders.paidAt })
-    .from(paymentOrders).where(filter).orderBy(desc(paymentOrders.createdAt)).limit(200);
+    status: paymentOrders.status, createdAt: paymentOrders.createdAt, paidAt: paymentOrders.paidAt, property: properties.titleEs })
+    .from(paymentOrders).innerJoin(bankAccounts, eq(bankAccounts.id, paymentOrders.bankAccountId))
+    .leftJoin(properties, eq(properties.id, bankAccounts.propertyId))
+    .where(and(ownsAccount(actor), filter)).orderBy(desc(paymentOrders.createdAt)).limit(200);
 }
 
-export async function orderDetail(orderId: string) {
-  const [order] = await db.select({ order: paymentOrders, account: bankAccounts }).from(paymentOrders)
-    .innerJoin(bankAccounts, eq(bankAccounts.id, paymentOrders.bankAccountId)).where(eq(paymentOrders.id, orderId)).limit(1);
+/** Detalle para el panel: solo el colaborador de la casa (si no, null → 404). */
+export async function orderDetail(actor: Actor, orderId: string) {
+  try { await requireOwnOrder(actor, orderId); } catch { return null; }
+  return loadOrder(orderId);
+}
+async function loadOrder(orderId: string) {
+  const [order] = await db.select({ order: paymentOrders, account: bankAccounts, property: { id: properties.id, title: properties.titleEs, ownerId: properties.ownerId } })
+    .from(paymentOrders).innerJoin(bankAccounts, eq(bankAccounts.id, paymentOrders.bankAccountId))
+    .leftJoin(properties, eq(properties.id, bankAccounts.propertyId)).where(eq(paymentOrders.id, orderId)).limit(1);
   if (!order) return null;
   const proofs = await db.select().from(paymentProofs).where(eq(paymentProofs.orderId, orderId)).orderBy(desc(paymentProofs.createdAt));
   const events = await db.select({ event: paymentEvents, actor: users.name }).from(paymentEvents).leftJoin(users, eq(users.id, paymentEvents.actorId))
@@ -115,13 +168,15 @@ export async function orderDetail(orderId: string) {
   return { ...order, proofs, events };
 }
 
-/** Aprobar a mano (revisión manual, o mientras se verifica si el ADMIN ya vio el depósito en su banco). */
+/** Aprobar a mano (revisión manual, o mientras se verifica si el colaborador ya vio el depósito en su banco). */
 export async function approveOrder(admin: PropertyManager, orderId: string, now = new Date()) {
+  await requireOwnOrder(admin, orderId);
   if (!await transition(orderId, ['revision_manual', 'verificando'], 'pagado', admin.id, 'aprobado a mano', now, { paidAt: now })) throw new PaymentError('PAYMENT_NOT_OPEN');
   return { status: 'pagado' as const };
 }
 /** Rechazar: el comprobante se descarta (libera su clave) y el cliente puede subir otro con el mismo enlace. */
 export async function rejectOrder(admin: PropertyManager, orderId: string, note: unknown, now = new Date()) {
+  await requireOwnOrder(admin, orderId);
   const reason = typeof note === 'string' ? note.trim().slice(0, 300) : '';
   // Los comprobantes que se rechazan son los que había ANTES: uno subido justo después del cambio de estado no se toca.
   const current = (await db.select({ id: paymentProofs.id }).from(paymentProofs)
@@ -132,7 +187,8 @@ export async function rejectOrder(admin: PropertyManager, orderId: string, note:
 }
 
 /** Archivo para el panel: comprobante del cliente o CEP (PDF/XML). Devuelve el flujo; nunca la URL del almacén. */
-export async function readPaymentFile(orderId: string, proofId: string, which: 'proof' | 'cep-pdf' | 'cep-xml') {
+export async function readPaymentFile(actor: Actor, orderId: string, proofId: string, which: 'proof' | 'cep-pdf' | 'cep-xml') {
+  await requireOwnOrder(actor, orderId);
   const [proof] = await db.select().from(paymentProofs).where(and(eq(paymentProofs.id, proofId), eq(paymentProofs.orderId, orderId))).limit(1);
   const pathname = which === 'proof' ? proof?.pathname : which === 'cep-pdf' ? proof?.cepPdfPath : proof?.cepXmlPath;
   if (!proof || !pathname) throw new AccessError(404);
@@ -169,7 +225,7 @@ export async function publicOrder(token: string, now = new Date()) {
     folio: row.order.folio, amountCents: row.order.amountCents, description: row.order.description, status: row.order.status,
     bank: row.account.bankName, holder: row.account.holder, clabe: row.account.clabe,
     uploadsLeft: Math.max(0, MAX_UPLOADS - row.order.uploads),
-    // Rechazado: el cobro volvió a «pendiente_pago» con el motivo del ADMIN.
+    // Rechazado: el cobro volvió a «pendiente_pago» con el motivo del colaborador.
     rejected: row.order.status === 'pendiente_pago' && row.order.uploads > 0 && lastEvent?.toStatus === 'pendiente_pago' ? lastEvent.note : null,
   };
 }
@@ -250,8 +306,7 @@ export async function verifyOrder(orderId: string, now = new Date()) {
   const at = now.toISOString();
   if (outcome.kind === 'found') {
     const { transfer } = outcome;
-    const ownAccounts = (await db.select({ clabe: bankAccounts.clabe }).from(bankAccounts)).map(account => account.clabe);
-    const reason = transfer.beneficiary.account !== account.clabe || !ownAccounts.includes(transfer.beneficiary.account) ? 'la cuenta destino del CEP no es la del cobro'
+    const reason = transfer.beneficiary.account !== account.clabe ? 'la cuenta destino del CEP no es la del cobro'
       : transfer.amountCents !== order.amountCents ? `el monto del CEP (${formatCents(transfer.amountCents)}) no es el del cobro`
       : transfer.trackingKey && transfer.trackingKey.toUpperCase() !== proof.trackingKey ? 'la clave de rastreo del CEP no coincide'
       : transfer.operationDate && transfer.operationDate < notBefore(order.createdAt) ? 'la transferencia es anterior al cobro' : null;
@@ -319,19 +374,20 @@ export async function verifyPendingPayments(now = new Date(), limit = 50, budget
   return { checked: rows.length, ...results };
 }
 
-// ───────────── Aviso por correo a los ADMIN ─────────────
+// ───────────── Aviso por correo al colaborador de la casa ─────────────
 async function notify(orderId: string, status: 'pagado' | 'revision_manual', reason?: string) {
   try {
-    const detail = await orderDetail(orderId);
-    if (!detail) return;
-    const admins = await db.select({ email: users.email }).from(users).where(inArray(users.role, ['ADMIN']));
-    const to = admins.map(admin => admin.email).filter(Boolean);
+    const detail = await loadOrder(orderId);
+    if (!detail?.property?.ownerId) return;
+    const [owner] = await db.select({ email: users.email }).from(users)
+      .where(and(eq(users.id, detail.property.ownerId), inArray(users.role, ['ADMIN', 'COLLABORATOR']))).limit(1);
+    const to = owner?.email ? [owner.email] : [];
     if (!to.length) return;
     const proof = detail.proofs.find(item => !item.discardedAt) ?? detail.proofs[0];
     const amount = formatCents(detail.order.amountCents);
     const title = status === 'pagado' ? 'Pago confirmado con Banxico' : 'Cobro en revisión manual';
     const rows: [string, string][] = [
-      ['Folio', detail.order.folio], ['Monto', amount], ['Concepto', detail.order.description],
+      ['Folio', detail.order.folio], ['Casa', detail.property?.title ?? '—'], ['Monto', amount], ['Concepto', detail.order.description],
       ['Cuenta', `${detail.account.bankName} · ${detail.account.clabe}`], ['Clave de rastreo', proof?.trackingKey ?? '—'],
       ['Estado', status === 'pagado' ? 'Pagado' : 'Revisión manual'], ...(reason ? [['Motivo', reason] as [string, string]] : []),
     ];

@@ -1,8 +1,8 @@
-// T-6169: detalle de un cobro (solo ADMIN): datos, comprobantes con su resultado de Banxico, bitácora y decisiones.
+// T-6169: detalle de un cobro (solo el colaborador de la casa): datos, comprobantes con su resultado de Banxico, bitácora y decisiones.
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { paymentsAdminPage } from '@/lib/spei-admin-page';
+import { paymentsPanelPage } from '@/lib/spei-panel-page';
 import { orderDetail } from '@/lib/spei-payments';
 import { SPEI_BANKS } from '@/lib/spei-banks';
 import { formatCents } from '@/lib/spei-rules';
@@ -12,13 +12,13 @@ export const dynamic = 'force-dynamic';
 type CepRecord = { kind?: string; at?: string; reason?: string; message?: string; errors?: number };
 
 export default async function PaymentDetailPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
-  await paymentsAdminPage();
+  const actor = await paymentsPanelPage();
   const { locale, id } = await params;
-  const detail = await orderDetail(id);
+  const detail = await orderDetail(actor, id);
   if (!detail) notFound();
   const t = await getTranslations({ locale, namespace: 'payments' });
   const when = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' });
-  const { order, account, proofs, events } = detail;
+  const { order, account, property, proofs, events } = detail;
   const file = (proofId: string, f: string) => `/api/panel/cobros/${encodeURIComponent(order.id)}/archivo?proof=${encodeURIComponent(proofId)}&f=${f}`;
   const linkClass = 'inline-flex min-h-11 items-center font-semibold underline';
   return <section className="space-y-6">
@@ -26,7 +26,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
     <header className="space-y-1">
       <h1 className="text-3xl font-semibold">{t('detail', { folio: order.folio })}</h1>
       <p className="text-xl">{formatCents(order.amountCents, locale)} · {t(`statuses.${order.status}`)}</p>
-      <p className="text-sm text-gray-600 dark:text-gray-300">{order.description}</p>
+      <p className="text-sm text-gray-600 dark:text-gray-300">{property?.title ? `${property.title} · ` : ''}{order.description}</p>
       <p className="text-sm text-gray-600 dark:text-gray-300">{t('account')}: {account.bankName} · {account.clabe} · {account.holder}</p>
     </header>
     <PaymentOrderActions orderId={order.id} status={order.status} />

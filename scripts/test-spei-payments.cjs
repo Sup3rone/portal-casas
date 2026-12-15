@@ -12,6 +12,7 @@ for (const name of ['bankAccounts', 'paymentOrders', 'paymentProofs', 'paymentEv
   memory.exec(`CREATE TABLE "${config.name}" (${config.columns.map(column => `"${column.name}" ${/integer|boolean/.test(column.getSQLType()) ? 'REAL' : 'TEXT'}${column.primary ? ' PRIMARY KEY' : ''}${column.isUnique ? ' UNIQUE' : ''}`).join(', ')})`);
 }
 memory.exec('CREATE UNIQUE INDEX "PaymentProof_trackingKey_unique" ON "PaymentProof" ("trackingKey", "senderBank", "transferDate") WHERE "discardedAt" IS NULL');
+memory.exec('CREATE UNIQUE INDEX "BankAccount_property_active_unique" ON "BankAccount" ("propertyId") WHERE "active"');
 
 // Vercel Blob privado simulado.
 const blobs = new Map();
@@ -59,7 +60,7 @@ const rules = load('apps/web/src/lib/spei-rules.ts');
 const createRoute = load('apps/web/src/app/api/panel/cobros/route.ts');
 const decideRoute = load('apps/web/src/app/api/panel/cobros/[id]/route.ts');
 const fileRoute = load('apps/web/src/app/api/panel/cobros/[id]/archivo/route.ts');
-const accountRoute = load('apps/web/src/app/api/panel/cobros/cuentas/route.ts');
+const houseRoute = load('apps/web/src/app/api/panel/cobros/casa/[propertyId]/route.ts');
 const statusRoute = load('apps/web/src/app/api/pago/[token]/route.ts');
 const uploadRoute = load('apps/web/src/app/api/pago/[token]/comprobante/route.ts');
 const cronRoute = load('apps/web/src/app/api/cron/spei/route.ts');
@@ -82,10 +83,11 @@ let ipCounter = 0;
 const upload = (token, form, ip = `10.0.1.${++ipCounter}`) => uploadRoute.POST(new Request('http://localhost/api/pago/x/comprobante', { method: 'POST', body: form, headers: { 'x-forwarded-for': ip } }), { params: Promise.resolve({ token }) });
 const at = (iso) => new Date(iso);
 async function newOrder(amount = '1500') {
-  as('admin'); const response = await createRoute.POST(json('/api/panel/cobros', { amount, description: 'Renta Depa', bankAccountId: accountId }));
+  as('a'); const response = await createRoute.POST(json('/api/panel/cobros', { amount, description: 'Renta Depa', propertyId: 'pa' }));
   assert.equal(response.status, 201); return response.json();
 }
-let accountId;
+const putAccount = (who, propertyId, body) => { as(who); return houseRoute.PUT(json('/x', body, 'PUT'), { params: Promise.resolve({ propertyId }) }); };
+const dropAccount = (who, propertyId) => { as(who); return houseRoute.DELETE(new Request('http://localhost/x', { method: 'DELETE' }), { params: Promise.resolve({ propertyId }) }); };
 
 async function main() {
   // 0. Reglas puras.
@@ -97,18 +99,34 @@ async function main() {
   assert.equal(rules.sniffPaymentFile(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
   assert.equal(rules.sniffPaymentFile(new Uint8Array(Buffer.from('<html>'))), null);
 
-  // 1. CLABEs y cobros: solo ADMIN.
-  as('a'); assert.equal((await accountRoute.POST(json('/x', { clabe: CLABE, holder: 'Alia' }))).status, 403);
-  as('admin'); assert.equal((await accountRoute.POST(json('/x', { clabe: CLABE.slice(0, 17) + ((Number(CLABE[17]) + 1) % 10), holder: 'Alia' }))).status, 400, 'dígito de control');
-  const created = await accountRoute.POST(json('/x', { clabe: CLABE, holder: 'Alia SA' })); assert.equal(created.status, 201); accountId = (await created.json()).id;
-  assert.equal((await accountRoute.POST(json('/x', { clabe: CLABE, holder: 'Otra' }))).status, 409, 'CLABE repetida');
-  assert.equal(one('SELECT "bankName" FROM "BankAccount" WHERE id = ?', accountId).bankName, 'BBVA Mexico');
-  as(null); assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', bankAccountId: accountId }))).status, 401);
-  as('a'); assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', bankAccountId: accountId }))).status, 403);
-  as('admin');
-  for (const bad of [{ amount: 'abc', description: 'x', bankAccountId: accountId }, { amount: '10', description: '', bankAccountId: accountId }, { amount: '10', description: 'x', bankAccountId: 'nope' }]) {
+  // 1. Cuenta de la casa: solo su colaborador (Property.ownerId). El ADMIN administra el sitio: casas ajenas = 404.
+  as(null); assert.equal((await houseRoute.PUT(json('/x', { clabe: CLABE, holder: 'x' }, 'PUT'), { params: Promise.resolve({ propertyId: 'pa' }) })).status, 401);
+  assert.equal((await putAccount('client', 'pa', { clabe: CLABE, holder: 'x' })).status, 403);
+  assert.equal((await putAccount('admin', 'pa', { clabe: CLABE, holder: 'x' })).status, 404, 'el ADMIN no pone la cuenta de una casa ajena');
+  assert.equal((await putAccount('b', 'pa', { clabe: CLABE, holder: 'x' })).status, 404, 'otro colaborador tampoco');
+  assert.equal((await putAccount('a', 'pa', { clabe: CLABE.slice(0, 17) + ((Number(CLABE[17]) + 1) % 10), holder: 'Alia' })).status, 400, 'dígito de control');
+  assert.equal((await putAccount('a', 'pa', { clabe: CLABE, holder: '' })).status, 400);
+  assert.equal((await putAccount('a', 'pa', { clabe: CLABE, holder: 'Alia SA' })).status, 200);
+  assert.equal((await putAccount('a', 'pa', { clabe: CLABE, holder: 'Alia SA' })).status, 200, 'guardar igual no crea otra');
+  assert.equal(one('SELECT count(*) AS n FROM "BankAccount" WHERE "propertyId" = ?', 'pa').n, 1);
+  const paAccount = one('SELECT * FROM "BankAccount" WHERE "propertyId" = ? AND active = 1', 'pa');
+  assert.equal(paAccount.bankName, 'BBVA Mexico'); assert.equal(paAccount.createdById, 'a');
+  assert.equal((await putAccount('a', 'hidden', { clabe: CLABE, holder: 'Alia SA' })).status, 200, 'la misma CLABE en otra casa del colaborador');
+  assert.deepEqual(await lib.propertyAccount({ id: 'a' }, 'pa'), { bankName: 'BBVA Mexico', holder: 'Alia SA', clabe: CLABE });
+  await assert.rejects(lib.propertyAccount({ id: 'admin' }, 'pa'), /no encontrado/i);
+  assert.deepEqual((await lib.chargeableProperties({ id: 'a' })).map(house => [house.id, house.clabe]).sort(), [['hidden', CLABE], ['pa', CLABE]]);
+  assert.deepEqual(await lib.chargeableProperties({ id: 'admin' }), [], 'el ADMIN sin casas no tiene qué cobrar');
+  // Cobros: solo de casas propias con cuenta.
+  as(null); assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'pa' }))).status, 401);
+  as('client'); assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'pa' }))).status, 403);
+  as('admin'); assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'pa' }))).status, 404, 'el ADMIN no cobra casas ajenas');
+  as('b'); assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'pa' }))).status, 404);
+  assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'pb' }))).status, 400, 'casa propia sin cuenta: NO_ACCOUNT');
+  as('a');
+  for (const bad of [{ amount: 'abc', description: 'x', propertyId: 'pa' }, { amount: '10', description: '', propertyId: 'pa' }]) {
     assert.equal((await createRoute.POST(json('/x', bad))).status, 400, JSON.stringify(bad));
   }
+  assert.equal((await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'nope' }))).status, 404);
   const first = await newOrder('1500');
   assert.match(first.folio, /^AL[A-Z2-9]{8}$/); assert.ok(first.path.startsWith('/pago/'));
   const stored = order(first.id);
@@ -174,7 +192,7 @@ async function main() {
   assert.equal(paid.status, 'pagado'); assert.ok(paid.paidAt);
   assert.ok(blobs.has(paidProof.cepXmlPath) && blobs.has(paidProof.cepPdfPath));
   assert.equal(JSON.parse(paidProof.cepResult).transfer.amountCents, 150000);
-  assert.deepEqual(mails.map(m => m.to), [['admin@test.invalid']]);
+  assert.deepEqual(mails.map(m => m.to), [['a@test.invalid']], 'el aviso va al colaborador de la casa, no a los ADMIN');
   assert.ok(mails[0].subject.includes(first.folio) && mails[0].html.includes('https://alia.test/es/panel/cobros/' + first.id) && mails[0].html.includes('MBANB20261210'));
   assert.equal(await lib.verifyOrder(first.id, at('2026-12-14T19:00:00Z')), 'skipped', 'pagado no se vuelve a consultar');
 
@@ -205,8 +223,13 @@ async function main() {
   banxico.next = 'down'; assert.equal(await lib.verifyOrder(sixth.id, at('2026-12-14T18:03:00Z')), 'manual');
 
   // 11. El ADMIN: rechazar devuelve el cobro a pendiente con el motivo y libera la clave; aprobar lo da por pagado.
-  const decide = (id, body, who = 'admin') => { as(who); return decideRoute.POST(json('/x', body), { params: Promise.resolve({ id }) }); };
-  assert.equal((await decide(third.id, { action: 'approve' }, 'a')).status, 403);
+  const decide = (id, body, who = 'a') => { as(who); return decideRoute.POST(json('/x', body), { params: Promise.resolve({ id }) }); };
+  assert.equal((await decide(third.id, { action: 'approve' }, 'admin')).status, 404, 'el ADMIN no decide cobros ajenos');
+  assert.equal((await decide(third.id, { action: 'approve' }, 'b')).status, 404);
+  assert.equal((await decide(third.id, { action: 'relink' }, 'admin')).status, 404);
+  assert.equal((await decide(third.id, { action: 'reject', note: 'x' }, 'b')).status, 404, 'otro colaborador no rechaza');
+  assert.equal(order(third.id).status, 'revision_manual', 'nada cambió');
+  assert.equal((await decide(third.id, { action: 'approve' }, 'client')).status, 403);
   assert.equal((await decide(third.id, { action: 'nada' })).status, 400);
   assert.equal((await decide(third.id, { action: 'reject', note: 'el monto no coincide' })).status, 200);
   assert.equal(order(third.id).status, 'pendiente_pago');
@@ -225,12 +248,17 @@ async function main() {
 
   // 13. Archivos en el panel: solo ADMIN, servidos por el portal (nunca la URL del almacén).
   const file = (who, f) => { as(who); return fileRoute.GET(new Request(`http://localhost/x?proof=${proof.id}&f=${f}`), { params: Promise.resolve({ id: first.id }) }); };
-  assert.equal((await file('a', 'proof')).status, 403);
-  const served = await file('admin', 'proof');
+  assert.equal((await file('admin', 'proof')).status, 404, 'el ADMIN no ve comprobantes ajenos');
+  assert.equal((await file('b', 'proof')).status, 404); assert.equal((await file('client', 'proof')).status, 403);
+  const served = await file('a', 'proof');
   assert.equal(served.status, 200); assert.equal(served.headers.get('content-type'), 'application/pdf');
   assert.equal(Buffer.from(await served.arrayBuffer()).toString(), '%PDF-1.4 comprobante');
-  assert.equal((await file('admin', 'cep-pdf')).status, 200);
-  assert.equal((await file('admin', 'otro')).status, 400);
+  assert.equal((await file('a', 'cep-pdf')).status, 200);
+  assert.equal((await file('a', 'otro')).status, 400);
+  // Lista y detalle: cada quien lo de sus casas.
+  assert.ok((await lib.listOrders({ id: 'a' }, '')).length > 0);
+  assert.deepEqual(await lib.listOrders({ id: 'admin' }, ''), []); assert.deepEqual(await lib.listOrders({ id: 'b' }, ''), []);
+  assert.equal(await lib.orderDetail({ id: 'admin' }, first.id), null); assert.equal((await lib.orderDetail({ id: 'a' }, first.id)).property.id, 'pa');
 
   // 14. Cron externo: sin secreto 401; con SPEI_CRON_SECRET verifica los pendientes.
   process.env.SPEI_CRON_SECRET = 's'.repeat(24);
@@ -278,10 +306,34 @@ async function main() {
   const r5 = await newOrder('100');
   assert.equal((await upload(r5.token, proofForm({ trackingKey: 'MBANB20261210', senderBank: '40014' }))).status, 200);
 
+  // 18. Cambiar la cuenta: la anterior se desactiva y los cobros ya creados conservan la suya; quitarla impide cobrar.
+  const before18 = await newOrder('300');
+  assert.equal((await putAccount('a', 'pa', { clabe: OTHER, holder: 'Alia Banorte' })).status, 200);
+  assert.equal(one('SELECT count(*) AS n FROM "BankAccount" WHERE "propertyId" = ? AND active = 1', 'pa').n, 1);
+  assert.equal((await lib.publicOrder(before18.token)).clabe, CLABE, 'el cobro abierto sigue con su cuenta');
+  const after18 = await newOrder('300'); assert.equal((await lib.publicOrder(after18.token)).clabe, OTHER);
+  assert.equal((await dropAccount('admin', 'pa')).status, 404);
+  assert.equal((await dropAccount('a', 'pa')).status, 200);
+  as('a'); assert.equal((await (await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'pa' }))).json()).code, 'NO_ACCOUNT');
+  assert.equal((await lib.publicOrder(after18.token)).clabe, OTHER, 'quitarla no rompe el cobro abierto');
+  // El aviso solo a un colaborador vigente: si perdió el rol, no se le manda la CLABE.
+  assert.equal((await putAccount('a', 'pa', { clabe: CLABE, holder: 'Alia SA' })).status, 200);
+  const r6 = await newOrder('100'); await upload(r6.token, proofForm({ trackingKey: 'R6' }));
+  memory.prepare('UPDATE "User" SET role = ? WHERE id = ?').run('CLIENT', 'a'); mails.length = 0;
+  banxico.next = 'found'; banxico.cep = { account: CLABE, amount: '100.00', key: 'R6' };
+  assert.equal(await lib.verifyOrder(r6.id, new Date()), 'paid'); assert.equal(mails.length, 0, 'sin correo a quien ya no es colaborador');
+  memory.prepare('UPDATE "User" SET role = ? WHERE id = ?').run('COLLABORATOR', 'a');
+
   // 16. SQL: aditivo, con el índice único parcial.
   const ddl = fs.readFileSync('scripts/sql/spei-payments.sql', 'utf8');
   assert.ok(!/^\s*(drop|delete|update|truncate|alter)\b/im.test(ddl), 'sin sentencias destructivas');
   assert.match(ddl, /UNIQUE INDEX IF NOT EXISTS "PaymentProof_trackingKey_unique" ON "PaymentProof" \("trackingKey", "senderBank", "transferDate"\) WHERE "discardedAt" IS NULL/);
+  const perHouse = fs.readFileSync('scripts/sql/spei-cobro-por-casa.sql', 'utf8'), body = perHouse.slice(0, perHouse.indexOf('COMMIT;'));
+  assert.ok(!/^\s*(drop table|delete|truncate)\b/im.test(body), 'cobro por casa: sin borrar datos');
+  assert.match(body, /ADD COLUMN IF NOT EXISTS "propertyId" text REFERENCES "Property"\("id"\) ON DELETE CASCADE/);
+  assert.match(body, /DROP CONSTRAINT IF EXISTS "BankAccount_clabe_key"/);
+  assert.match(body, /RAISE EXCEPTION 'Hay cobros abiertos con una CLABE sin casa/, 'guarda: no deja cobros abiertos sin dueño');
+  assert.match(body, /CREATE UNIQUE INDEX IF NOT EXISTS "BankAccount_property_active_unique" ON "BankAccount" \("propertyId"\) WHERE "active"/);
   console.log('OK test-spei-payments');
 }
 

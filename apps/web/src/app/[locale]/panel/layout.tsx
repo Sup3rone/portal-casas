@@ -67,8 +67,8 @@ export default async function PanelLayout({ children, params }: { children: Reac
       {manager.role === 'ADMIN' && <Link href="/panel/contenido" className={l}>{content('title')}</Link>}
       {/* T-5310: bitácora de correos enviados (solo ADMIN). */}
       {manager.role === 'ADMIN' && <Link href="/panel/correos" className={l}>{emails('navTitle')}</Link>}
-      {/* T-6169: cobros por SPEI con validación del CEP de Banxico (solo ADMIN). */}
-      {manager.role === 'ADMIN' && <Link href="/panel/cobros" className={l}>{t('navPayments')}</Link>}
+      {/* T-6169: cobros por SPEI de las casas propias (cada quien los de sus casas; el ADMIN no ve los ajenos). */}
+      <Link href="/panel/cobros" className={l}>{t('navPayments')}</Link>
   </>;
   // T-5201: en el teléfono, una barra fija con los accesos del vendedor; el resto, en «Más». El ADMIN no tiene
   // Bandeja en el panel, así que su tercer acceso es Reservas.

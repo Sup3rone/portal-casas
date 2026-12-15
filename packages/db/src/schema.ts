@@ -575,11 +575,20 @@ export const bankAccounts = pgTable('BankAccount', {
   id: text('id').primaryKey(),
   bankName: text('bankName').notNull(),
   holder: text('holder').notNull(),
-  // 18 dígitos; los 3 primeros dicen el banco (código SPEI del receptor para Banxico).
-  clabe: text('clabe').notNull().unique(),
+  // 18 dígitos; los 3 primeros dicen el banco (código SPEI del receptor para Banxico). La misma CLABE puede ir en
+  // varias casas del mismo colaborador.
+  clabe: text('clabe').notNull(),
+  // T-6169 (cobro por casa): la cuenta es de una casa y solo la captura su colaborador (Property.ownerId). Cambiarla
+  // desactiva la anterior y crea otra: los cobros ya hechos conservan la cuenta con la que se cobraron.
+  propertyId: text('propertyId').references(() => properties.id, { onDelete: 'cascade' }),
+  createdById: text('createdById').references(() => users.id, { onDelete: 'set null' }),
   active: boolean('active').notNull().default(true),
   createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
-}, table => [check('BankAccount_clabe_check', sql`${table.clabe} ~ '^[0-9]{18}$'`)]);
+}, table => [
+  check('BankAccount_clabe_check', sql`${table.clabe} ~ '^[0-9]{18}$'`),
+  // Una sola cuenta vigente por casa.
+  uniqueIndex('BankAccount_property_active_unique').on(table.propertyId).where(sql`"active"`),
+]);
 
 export const paymentStatuses = ['pendiente_pago', 'verificando', 'pagado', 'revision_manual'] as const;
 export const paymentOrders = pgTable('PaymentOrder', {

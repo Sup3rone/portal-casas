@@ -151,7 +151,7 @@ async function main() {
   for (const locale of ['es', 'en', 'fr']) {
     const m = require(`../apps/web/messages/${locale}.json`);
     for (const value of [m.nav.panelOwner, m.adminUsers.makeOwner, m.adminUsers.confirmOwner, m.adminUsers.roles.OWNER, m.adminUsers.landlordTitle,
-      m.adminUsers.landlordSave, m.adminUsers.confirmLandlordTakeover, m.referrals.vendorGrant, m.referrals.vendorRevoke, m.landlord.title, m.landlord.comingSoon]) assert.ok(value, locale);
+      m.adminUsers.landlordSave, m.adminUsers.confirmLandlordTakeover, m.referrals.vendorGrant, m.referrals.vendorRevoke, m.landlord.title, m.landlord.profitMonth]) assert.ok(value, locale);
   }
   const migration = fs.readFileSync('scripts/sql/owner-landlord.sql', 'utf8'), code = migration.split('\n').filter(line => !line.startsWith('--')).join('\n');
   assert.ok(code.indexOf("ADD VALUE IF NOT EXISTS 'OWNER'") < code.indexOf('BEGIN;'), 'el valor del enum va fuera de la transacción');

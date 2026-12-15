@@ -37,7 +37,7 @@ const title = (row: { titleEs: string | null; titleEn: string | null; titleFr: s
 
 // T-5742: las reservas de Airbnb (código de confirmación del iCal o calendario de Airbnb) van aparte, en la sección
 // «Airbnb» con los importes de su CSV; la tabla principal queda solo con las reservas de la página.
-const notAirbnb = () => and(isNull(bookings.confirmationCode), or(isNull(bookings.icalFeedId), ne(icalFeeds.source, 'airbnb')));
+export const notAirbnb = () => and(isNull(bookings.confirmationCode), or(isNull(bookings.icalFeedId), ne(icalFeeds.source, 'airbnb')));
 export type MonthlyReportWithAirbnb = MonthlyReport & { airbnb: AirbnbMonthReport | null; airbnbFailed?: boolean };
 
 /** Reservas (no bloqueos) de las propiedades del colaborador que tocan el mes; filtro opcional por referidor.

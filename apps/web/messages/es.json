@@ -480,6 +480,7 @@
     "makeDesigner": "Hacer diseñador (solo contenido)",
     "confirmDesigner": "¿Hacer diseñador a este usuario? Podrá editar textos, imágenes y videos del sitio (Panel → Contenido), pero no verá usuarios, contraseñas, casas, reservas ni referidores.",
     "makeOwner": "Hacer dueño (propietario)",
+    "confirmOwnerDemote": "¿Revertir a cliente? Perderá acceso al panel, sus casas se quedan sin dueño y los vendedores que asignó dejan de verlas.",
     "confirmOwner": "¿Hacer dueño a este usuario? Verá solo las casas que le marques como suyas; no podrá editar casas, reservas, tarifas ni gastos.",
     "landlordTitle": "Casas de este propietario",
     "landlordHelp": "Marca las casas de las que es propietario. Quien las administra no cambia.",

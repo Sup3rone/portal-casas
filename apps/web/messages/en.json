@@ -480,6 +480,7 @@
     "makeDesigner": "Make designer (content only)",
     "confirmDesigner": "Make this user a designer? They will be able to edit site texts, images and videos (Panel → Content), but will not see users, passwords, properties, bookings or referrers.",
     "makeOwner": "Make owner (landlord)",
+    "confirmOwnerDemote": "Revert to client? They lose panel access, their houses are left without an owner, and the sellers they assigned stop seeing them.",
     "confirmOwner": "Make this user an owner? They will only see the properties you mark as theirs and cannot edit properties, bookings, rates or expenses.",
     "landlordTitle": "Properties of this owner",
     "landlordHelp": "Mark the properties this person owns. Who manages them does not change.",

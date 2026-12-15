@@ -12,7 +12,7 @@ export default function UserActions({ id, role, self, canPublishProperties, canC
   // T-6128: el propietario (OWNER) se asigna y se retira igual que el diseñador.
   const demotable = role === 'COLLABORATOR' || role === 'DESIGNER' || role === 'OWNER';
   async function change(action: 'role' | 'password' | 'publication' | 'referrals', allowed?: boolean, nextRole: string = demotable ? 'CLIENT' : 'COLLABORATOR') {
-    const confirmation = action === 'role' ? nextRole === 'DESIGNER' ? 'confirmDesigner' : nextRole === 'OWNER' ? 'confirmOwner' : 'confirmRole' : action === 'publication' ? allowed ? 'confirmPublicationGrant' : 'confirmPublicationRevoke'
+    const confirmation = action === 'role' ? nextRole === 'DESIGNER' ? 'confirmDesigner' : nextRole === 'OWNER' ? 'confirmOwner' : role === 'OWNER' ? 'confirmOwnerDemote' : 'confirmRole' : action === 'publication' ? allowed ? 'confirmPublicationGrant' : 'confirmPublicationRevoke'
       : action === 'referrals' ? allowed ? 'confirmReferralsGrant' : 'confirmReferralsRevoke' : 'confirmReset';
     if (!window.confirm(t(confirmation))) return;
     setBusy(true); setError(''); setSaved(false); setPassword(null);

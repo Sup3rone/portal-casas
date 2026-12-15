@@ -15,15 +15,27 @@ const button = 'min-h-11 rounded-lg px-4 text-sm font-medium disabled:opacity-50
 export default function SellerRequestList({ rows, mode, locale }: { rows: SellerRequestRow[]; mode: 'seller' | 'decider'; locale: string }) {
   const t = useTranslations('sellerRequests'), errors = useTranslations('panel'), router = useRouter();
   const [busy, setBusy] = useState(''), [error, setError] = useState('');
+  // Al aprobar: Airbnb tarda ~3 h en ver el apartado; enlaces para bloquearlo allá ya (ver lib/airbnb-owner-notice.ts).
+  const [airbnb, setAirbnb] = useState<{ airbnbCalendar: string | null; ownerNotice: string | null } | null>(null);
   async function act(id: string, action: Action) {
     if ((action === 'sold' || action === 'release' || action === 'reject') && !window.confirm(t(`confirm.${action}`))) return;
-    setBusy(id); setError('');
-    try { await panelRequest(`/api/seller-requests/${encodeURIComponent(id)}`, 'POST', { action }); router.refresh(); }
+    setBusy(id); setError(''); setAirbnb(null);
+    try {
+      const result = await panelRequest(`/api/seller-requests/${encodeURIComponent(id)}`, 'POST', { action });
+      const link = (value: unknown) => typeof value === 'string' ? value : null;
+      if (action === 'approve' && (link(result?.airbnbCalendar) || link(result?.ownerNotice))) setAirbnb({ airbnbCalendar: link(result.airbnbCalendar), ownerNotice: link(result.ownerNotice) });
+      router.refresh();
+    }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'error'); }
     finally { setBusy(''); }
   }
   if (!rows.length) return <p className="text-sm text-gray-600 dark:text-gray-300">{t(mode === 'seller' ? 'emptySeller' : 'emptyDecider')}</p>;
   return <div className="space-y-3">
+    {airbnb && <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#f6ecd9] p-3 text-sm text-[#3d2f12] dark:bg-[#3a2f17] dark:text-[#f3e6c8]">
+      <p className="min-w-0 flex-1">{t('airbnbDelay')}</p>
+      {airbnb.ownerNotice && <a href={airbnb.ownerNotice} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold underline">{t('airbnbNotifyOwner')}</a>}
+      {airbnb.airbnbCalendar && <a href={airbnb.airbnbCalendar} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold underline">{t('airbnbOpen')}</a>}
+    </div>}
     {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error === 'conflict' ? t('conflict') : errors(error)}</p>}
     <ul className="space-y-3">
       {rows.map(row => <li key={row.id} className="rounded-lg border p-4 dark:border-gray-700">

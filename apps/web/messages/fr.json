@@ -1586,6 +1586,9 @@
     "noPrice": "Sans tarif"
   },
   "sellerRequests": {
+    "airbnbDelay": "Dates réservées. Airbnb met environ 3 heures à le voir ; bloquez-les aussi sur Airbnb.",
+    "airbnbNotifyOwner": "Prévenir par WhatsApp pour le bloquer sur Airbnb",
+    "airbnbOpen": "Ouvrir le calendrier sur Airbnb",
     "mine": "Mes demandes",
     "incoming": "Demandes des vendeurs",
     "clientName": "Nom du client",

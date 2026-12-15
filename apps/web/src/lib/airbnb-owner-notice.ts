@@ -21,12 +21,19 @@ const TEXT: Record<'es' | 'en' | 'fr', (property: string, start: string, end: st
  * tiene iCal de Airbnb, o no tiene WhatsApp de contacto válido. Llamar DESPUÉS de guardar el bloqueo: nunca lo deshace.
  */
 export async function airbnbOwnerNotice(propertyId: string, actorId: string, start: string, end: string, locale: string) {
+  return (await airbnbNoticeLinks(propertyId, actorId, start, end, locale)).ownerNotice;
+}
+
+/** Los dos enlaces del aviso: el calendario de la casa en Airbnb (null sin iCal de Airbnb) y el wa.me de arriba. */
+export async function airbnbNoticeLinks(propertyId: string, actorId: string, start: string, end: string, locale: string) {
   const lang = locale === 'en' || locale === 'fr' ? locale : 'es';
-  const [property] = await db.select({ ownerId: properties.ownerId, whatsapp: properties.whatsapp, title: properties.titleEs, slug: properties.slug })
-    .from(properties).where(eq(properties.id, propertyId)).limit(1);
-  if (!property || property.ownerId === actorId || !property.whatsapp) return null;
-  const feeds = await db.select({ url: icalFeeds.url }).from(icalFeeds).where(eq(icalFeeds.propertyId, propertyId)).orderBy(asc(icalFeeds.id));
-  const href = feeds.map(feed => airbnbCalendarHref(feed.url)).find(Boolean);
-  if (!href) return null;
-  return cleaningNoticeHref(property.whatsapp, TEXT[lang](property.title || property.slug, noticeDate(start, lang), noticeDate(end, lang), href));
+  const [[property], feeds] = await Promise.all([
+    db.select({ ownerId: properties.ownerId, whatsapp: properties.whatsapp, title: properties.titleEs, slug: properties.slug })
+      .from(properties).where(eq(properties.id, propertyId)).limit(1),
+    db.select({ url: icalFeeds.url }).from(icalFeeds).where(eq(icalFeeds.propertyId, propertyId)).orderBy(asc(icalFeeds.id)),
+  ]);
+  const airbnbCalendar = (property && feeds.map(feed => airbnbCalendarHref(feed.url)).find(Boolean)) || null;
+  const ownerNotice = airbnbCalendar && property.ownerId !== actorId && property.whatsapp
+    ? cleaningNoticeHref(property.whatsapp, TEXT[lang](property.title || property.slug, noticeDate(start, lang), noticeDate(end, lang), airbnbCalendar)) : null;
+  return { airbnbCalendar, ownerNotice };
 }

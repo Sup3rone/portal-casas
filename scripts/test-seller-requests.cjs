@@ -69,7 +69,13 @@ async function main() {
   // 3. Aprobar: aparta (BlockDate, también en el .ics de Airbnb) por 48 h y avisa al vendedor. Repetir = 409.
   mails.length = 0;
   const before = Date.now();
-  as('owner'); assert.equal((await act(first, 'approve')).status, 200);
+  // Aviso Airbnb al aprobar: la propietaria (no administra) recibe el calendario de Airbnb y el wa.me a la empresa.
+  run('UPDATE "IcalFeed" SET url = ? WHERE id = ?', 'https://www.airbnb.mx/calendar/ical/555.ics?s=TOKENSECRETO', 'fa');
+  run('UPDATE "Property" SET whatsapp = ? WHERE id = ?', '5213300000000', 'pa');
+  as('owner'); const approvedResponse = await act(first, 'approve'); assert.equal(approvedResponse.status, 200);
+  const links = await approvedResponse.json();
+  assert.equal(links.airbnbCalendar, 'https://www.airbnb.mx/multicalendar/555');
+  assert.ok(links.ownerNotice?.startsWith('https://wa.me/5213300000000?text=') && !JSON.stringify(links).includes('TOKENSECRETO'), JSON.stringify(links));
   const approved = one('SELECT status, "blockId", "expiresAt", "decidedById" FROM "SellerRequest" WHERE id = ?', first);
   assert.equal(approved.status, 'approved'); assert.equal(approved.decidedById, 'owner');
   const hours = (Date.parse(approved.expiresAt) - before) / 3_600_000;
@@ -100,7 +106,9 @@ async function main() {
   assert.equal(memory.prepare('SELECT count(*) AS n FROM "Booking" WHERE "referredByPartnerId" = ?').get('v-a').n, 1);
 
   // 5. Vence: aprobada por quien administra la casa; a las 48 h se suelta sola y ya no se puede vender.
-  as('a'); assert.equal((await act(after, 'approve')).status, 200);
+  as('a'); const byManager = await act(after, 'approve'); assert.equal(byManager.status, 200);
+  const managerLinks = await byManager.json();
+  assert.equal(managerLinks.ownerNotice, null, 'la administradora no se avisa a sí misma'); assert.equal(managerLinks.airbnbCalendar, 'https://www.airbnb.mx/multicalendar/555');
   const held = one('SELECT "blockId", "expiresAt" FROM "SellerRequest" WHERE id = ?', after);
   const late = new Date(Date.parse(held.expiresAt) + 60_000);
   assert.equal(await lib.releaseExpiredHolds(new Date(Date.parse(held.expiresAt) - 60_000)), 0, 'antes de tiempo no vence');

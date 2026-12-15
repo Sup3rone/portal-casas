@@ -26,3 +26,10 @@ export function icalCronAuthorized(header: string | null) {
   if (own && own.length < 16) console.error('ICAL_CRON_SECRET demasiado corto (< 16): se ignora.');
   return matches(own, header) || cronAuthorized(header);
 }
+
+/** T-6169: /api/cron/spei acepta SPEI_CRON_SECRET (para el cron externo cada 10 min; solo abre esa ruta) o CRON_SECRET. */
+export function speiCronAuthorized(header: string | null) {
+  const own = process.env.SPEI_CRON_SECRET;
+  if (own && own.length < 16) console.error('SPEI_CRON_SECRET demasiado corto (< 16): se ignora.');
+  return matches(own, header) || cronAuthorized(header);
+}

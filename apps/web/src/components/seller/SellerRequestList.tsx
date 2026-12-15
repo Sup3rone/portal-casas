@@ -15,30 +15,27 @@ const button = 'min-h-11 rounded-lg px-4 text-sm font-medium disabled:opacity-50
 export default function SellerRequestList({ rows, mode, locale }: { rows: SellerRequestRow[]; mode: 'seller' | 'decider'; locale: string }) {
   const t = useTranslations('sellerRequests'), errors = useTranslations('panel'), router = useRouter();
   const [busy, setBusy] = useState(''), [error, setError] = useState('');
-  // T-6168: tras aprobar, Airbnb tarda ~3 h en ver el apartado: se ofrece bloquearlo allá ya (y el WhatsApp, si aplica).
-  const [airbnb, setAirbnb] = useState<{ calendar: string; ownerNotice: string | null } | null>(null);
+  // Al aprobar: Airbnb tarda ~3 h en ver el apartado; enlaces para bloquearlo allá ya (ver lib/airbnb-owner-notice.ts).
+  const [airbnb, setAirbnb] = useState<{ airbnbCalendar: string | null; ownerNotice: string | null } | null>(null);
   async function act(id: string, action: Action) {
     if ((action === 'sold' || action === 'release' || action === 'reject') && !window.confirm(t(`confirm.${action}`))) return;
     setBusy(id); setError(''); setAirbnb(null);
     try {
       const result = await panelRequest(`/api/seller-requests/${encodeURIComponent(id)}`, 'POST', { action });
-      const notice = result?.airbnb;
-      setAirbnb(notice && typeof notice.calendar === 'string' ? { calendar: notice.calendar, ownerNotice: typeof notice.ownerNotice === 'string' ? notice.ownerNotice : null } : null);
+      const link = (value: unknown) => typeof value === 'string' ? value : null;
+      if (action === 'approve' && (link(result?.airbnbCalendar) || link(result?.ownerNotice))) setAirbnb({ airbnbCalendar: link(result.airbnbCalendar), ownerNotice: link(result.ownerNotice) });
       router.refresh();
     }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'error'); }
     finally { setBusy(''); }
   }
-  const airbnbBox = airbnb && <div role="status" className="space-y-1 rounded-lg bg-[#f6ecd9] p-3 text-sm text-[#3d2f12] dark:bg-[#3a2f17] dark:text-[#f3e6c8]">
-    <p>{t('airbnbDelay')}</p>
-    <div className="flex flex-wrap gap-x-4">
-      {airbnb.ownerNotice && <a href={airbnb.ownerNotice} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold underline">{t('airbnbNotifyOwner')}</a>}
-      <a href={airbnb.calendar} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold underline">{t('airbnbOpen')}</a>
-    </div>
-  </div>;
-  if (!rows.length) return airbnbBox ? <div className="space-y-3">{airbnbBox}<p className="text-sm text-gray-600 dark:text-gray-300">{t('emptyDecider')}</p></div> : <p className="text-sm text-gray-600 dark:text-gray-300">{t(mode === 'seller' ? 'emptySeller' : 'emptyDecider')}</p>;
+  if (!rows.length) return <p className="text-sm text-gray-600 dark:text-gray-300">{t(mode === 'seller' ? 'emptySeller' : 'emptyDecider')}</p>;
   return <div className="space-y-3">
-    {airbnbBox}
+    {airbnb && <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#f6ecd9] p-3 text-sm text-[#3d2f12] dark:bg-[#3a2f17] dark:text-[#f3e6c8]">
+      <p className="min-w-0 flex-1">{t('airbnbDelay')}</p>
+      {airbnb.ownerNotice && <a href={airbnb.ownerNotice} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold underline">{t('airbnbNotifyOwner')}</a>}
+      {airbnb.airbnbCalendar && <a href={airbnb.airbnbCalendar} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold underline">{t('airbnbOpen')}</a>}
+    </div>}
     {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error === 'conflict' ? t('conflict') : errors(error)}</p>}
     <ul className="space-y-3">
       {rows.map(row => <li key={row.id} className="rounded-lg border p-4 dark:border-gray-700">

@@ -167,7 +167,6 @@ export async function decideSellerRequest(actor: RequestDecider, requestId: stri
     throw new PanelValidationError('conflict');
   }
   await notify(row.id, 'approved');
-  // T-6168: la ruta arma con esto el aviso de «bloquéalo también en Airbnb»; no viaja al navegador.
   return { status: 'approved' as const, propertyId: row.propertyId, start, end };
 }
 

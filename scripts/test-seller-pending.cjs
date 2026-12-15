@@ -40,24 +40,24 @@ async function main() {
   assert.equal(one('SELECT status FROM "SellerRequest" WHERE id = ?', hiddenId).status, 'pending');
   assert.equal(one('SELECT count(*) AS n FROM "BlockDate" WHERE "propertyId" = ?', 'hidden').n, 0);
 
-  // 2. Aprobar con Airbnb conectado: enlace al calendario y, como aprueba el Dueño (no la administradora), el WhatsApp.
+  // 2. (Aviso de Airbnb: versión del #76, que ya está en main.) Aprobar con Airbnb conectado: enlace al calendario y, como aprueba el Dueño (no la administradora), el WhatsApp.
   as('seller'); const r = await request('pa', '2099-04-01', '2099-04-04'); const id = (await r.json()).id;
   as('owner'); const approved = await act(id, 'approve');
   assert.equal(approved.status, 200);
   const payload = await approved.json();
   assert.equal(payload.status, 'approved');
-  assert.equal(payload.airbnb.calendar, 'https://www.airbnb.mx/multicalendar/987');
-  assert.ok(payload.airbnb.ownerNotice.startsWith('https://wa.me/5213312345678?text='), payload.airbnb.ownerNotice);
-  assert.ok(decodeURIComponent(payload.airbnb.ownerNotice).includes('multicalendar/987'));
+  assert.equal(payload.airbnbCalendar, 'https://www.airbnb.mx/multicalendar/987');
+  assert.ok(payload.ownerNotice.startsWith('https://wa.me/5213312345678?text='), payload.ownerNotice);
+  assert.ok(decodeURIComponent(payload.ownerNotice).includes('multicalendar/987'));
   assert.ok(!JSON.stringify(payload).includes('TOKENSECRETO'), 'el token del iCal no viaja');
   assert.ok(!('propertyId' in payload) && !('start' in payload), 'solo el aviso viaja');
   // Aprueba la administradora: ve el calendario, sin WhatsApp a sí misma. Sin Airbnb: sin aviso.
   as('seller'); const r2 = await request('pa', '2099-05-01', '2099-05-04'); const id2 = (await r2.json()).id;
   as('a'); const byManager = await (await act(id2, 'approve')).json();
-  assert.equal(byManager.airbnb.calendar, 'https://www.airbnb.mx/multicalendar/987'); assert.equal(byManager.airbnb.ownerNotice, null);
+  assert.equal(byManager.airbnbCalendar, 'https://www.airbnb.mx/multicalendar/987'); assert.equal(byManager.ownerNotice, null);
   run('UPDATE IcalFeed SET url = ? WHERE id = ?', 'https://calendar.google.com/x.ics', 'fa');
   as('seller'); const r3 = await request('pa', '2099-06-01', '2099-06-04'); const id3 = (await r3.json()).id;
-  as('owner'); assert.equal((await (await act(id3, 'approve')).json()).airbnb, null);
+  as('owner'); const noAirbnb = await (await act(id3, 'approve')).json(); assert.equal(noAirbnb.airbnbCalendar, null); assert.equal(noAirbnb.ownerNotice, null);
   // Rechazar no trae aviso.
   as('seller'); const r4 = await request('pa', '2099-07-01', '2099-07-04'); const id4 = (await r4.json()).id;
   as('owner'); assert.deepEqual(await (await act(id4, 'reject')).json(), { status: 'rejected' });

@@ -15,6 +15,8 @@ import IcalFeedsEditor from '@/components/panel/IcalFeedsEditor';
 import { listIcalFeeds } from '@/lib/ical-feeds';
 import CalendarExportEditor from '@/components/panel/CalendarExportEditor';
 import { calendarExportStatus } from '@/lib/calendar-export';
+import PropertyBankAccount from '@/components/payment/PropertyBankAccount';
+import { propertyAccount } from '@/lib/spei-payments';
 import SectionSlider from '@/components/SectionSlider';
 import PropertySectionsEditor from '@/components/panel/PropertySectionsEditor';
 import { sectionsForProperty } from '@/lib/property-sections';
@@ -30,6 +32,10 @@ export default async function EditPropertyPage({ params, searchParams }: { param
   // Sync Airbnb, fase A: enlace del calendario del portal. Si la tabla aún no existe (SQL sin aplicar), la ficha no se cae.
   const calendarExport = await calendarExportStatus(id, manager).catch(() => null);
   const sections = await sectionsForProperty(id, manager);
+  // T-6169 (cobro por casa): la CLABE la ve y la captura solo el colaborador de la casa (el ADMIN no, si no es suya).
+  // Si la tabla aún no existe (SQL sin aplicar), la ficha no se cae.
+  const ownHouse = property.ownerId === manager.id;
+  const bankAccount = ownHouse ? await propertyAccount(manager, id).catch(() => undefined) : undefined;
   const modules = sectionModules(property, sections, resources.media);
   // T-5072: qué campos en/fr muestran hoy la traducción automática (etiqueta en el panel).
   const auto = await readAutoTranslated([...propertyGroups(id, property), ...sections.map(section => sectionGroup(id, section.section, section))]);
@@ -59,6 +65,7 @@ export default async function EditPropertyPage({ params, searchParams }: { param
     <IcalFeedsEditor propertyId={id} feeds={feeds} notice={icalNotice} />
     {calendarExport && <CalendarExportEditor propertyId={id} initial={calendarExport} />}
     </RentalTypeResources>
+    {bankAccount !== undefined && <PropertyBankAccount propertyId={id} account={bankAccount} />}
     </div>
     </PropertyRentalType>
     <div data-tab-panel="photos" className="grid gap-6">

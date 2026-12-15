@@ -568,3 +568,71 @@ export const airbnbTransactions = pgTable('AirbnbTransaction', {
   index('AirbnbTransaction_owner_payout_idx').on(table.ownerId, table.payoutDate),
   check('AirbnbTransaction_kind_check', sql`${table.kind} in ('reservation', 'host_tax', 'vat_withholding', 'isr_withholding', 'other')`),
 ]);
+
+// T-6169: cobro por transferencia SPEI con validación del CEP de Banxico. SQL: scripts/sql/spei-payments.sql.
+// Montos en CENTAVOS (enteros). El cliente entra con un enlace secreto; en la base solo vive la huella (sha-256) del token.
+export const bankAccounts = pgTable('BankAccount', {
+  id: text('id').primaryKey(),
+  bankName: text('bankName').notNull(),
+  holder: text('holder').notNull(),
+  // 18 dígitos; los 3 primeros dicen el banco (código SPEI del receptor para Banxico).
+  clabe: text('clabe').notNull().unique(),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, table => [check('BankAccount_clabe_check', sql`${table.clabe} ~ '^[0-9]{18}$'`)]);
+
+export const paymentStatuses = ['pendiente_pago', 'verificando', 'pagado', 'revision_manual'] as const;
+export const paymentOrders = pgTable('PaymentOrder', {
+  id: text('id').primaryKey(),
+  folio: text('folio').notNull().unique(),
+  tokenHash: text('tokenHash').notNull().unique(),
+  amountCents: integer('amountCents').notNull(),
+  description: text('description').notNull(),
+  status: text('status').$type<typeof paymentStatuses[number]>().notNull().default('pendiente_pago'),
+  bankAccountId: text('bankAccountId').notNull().references(() => bankAccounts.id, { onDelete: 'restrict' }),
+  bookingId: text('bookingId').references(() => bookings.id, { onDelete: 'set null' }),
+  // Comprobantes subidos (tope por pedido).
+  uploads: integer('uploads').notNull().default(0),
+  createdById: text('createdById').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  paidAt: timestamp('paidAt', { withTimezone: true }),
+}, table => [
+  check('PaymentOrder_amount_check', sql`${table.amountCents} > 0`),
+  check('PaymentOrder_status_check', sql`${table.status} in ('pendiente_pago', 'verificando', 'pagado', 'revision_manual')`),
+  index('PaymentOrder_status_idx').on(table.status),
+]);
+
+export const paymentProofs = pgTable('PaymentProof', {
+  id: text('id').primaryKey(),
+  orderId: text('orderId').notNull().references(() => paymentOrders.id, { onDelete: 'cascade' }),
+  // Archivo en el almacén PRIVADO de Vercel Blob (nombre aleatorio).
+  pathname: text('pathname').notNull(),
+  contentType: text('contentType').notNull(),
+  trackingKey: text('trackingKey').notNull(),
+  senderBank: text('senderBank').notNull(),
+  transferDate: date('transferDate').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  lastAttemptAt: timestamp('lastAttemptAt', { withTimezone: true }),
+  // Último resultado de Banxico (sin datos del ordenante más allá de lo que trae el CEP).
+  cepResult: jsonb('cepResult'),
+  cepPdfPath: text('cepPdfPath'),
+  cepXmlPath: text('cepXmlPath'),
+  // Descartado = rechazado por el ADMIN: libera su clave de rastreo para un comprobante corregido.
+  discardedAt: timestamp('discardedAt', { withTimezone: true }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  // Una transferencia no se puede usar dos veces (salvo la de un comprobante rechazado).
+  // SPEI: la clave es única por banco emisor y día.
+  uniqueIndex('PaymentProof_trackingKey_unique').on(table.trackingKey, table.senderBank, table.transferDate).where(sql`"discardedAt" is null`),
+  index('PaymentProof_order_idx').on(table.orderId),
+]);
+
+export const paymentEvents = pgTable('PaymentEvent', {
+  id: text('id').primaryKey(),
+  orderId: text('orderId').notNull().references(() => paymentOrders.id, { onDelete: 'cascade' }),
+  fromStatus: text('fromStatus'),
+  toStatus: text('toStatus').notNull(),
+  actorId: text('actorId').references(() => users.id, { onDelete: 'set null' }),
+  note: text('note'),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('PaymentEvent_order_idx').on(table.orderId)]);

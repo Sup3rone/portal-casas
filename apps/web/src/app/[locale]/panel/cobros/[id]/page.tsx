@@ -35,7 +35,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
       {proofs.map(proof => { const cep = (proof.cepResult ?? {}) as CepRecord; return <article key={proof.id} className="space-y-1 rounded-2xl border p-4 text-sm dark:border-gray-700">
         <p><strong>{t('trackingKey')}:</strong> {proof.trackingKey}{proof.discardedAt ? ` · ${t('discarded')}` : ''}</p>
         <p><strong>{t('senderBank')}:</strong> {SPEI_BANKS[proof.senderBank] ?? proof.senderBank} · <strong>{t('transferDate')}:</strong> {proof.transferDate}</p>
-        <p><strong>{t('attempts')}:</strong> {proof.attempts}{cep.kind ? ` · ${t('cep')}: ${cep.kind}${cep.reason ? ` (${cep.reason})` : ''}${cep.message ? ` (${cep.message})` : ''}` : ''}</p>
+        <p><strong>{t('attempts')}:</strong> {proof.attempts}{cep.kind ? ` · ${t('cep')}: ${t(`cepKinds.${cep.kind}` as 'cepKinds.found')}${cep.reason ? ` (${cep.reason})` : ''}${cep.message ? ` (${cep.message})` : ''}` : ''}</p>
         <div className="flex flex-wrap gap-x-4">
           <a href={file(proof.id, 'proof')} target="_blank" rel="noopener noreferrer" className={linkClass}>{t('viewProof')}</a>
           {proof.cepPdfPath && <a href={file(proof.id, 'cep-pdf')} target="_blank" rel="noopener noreferrer" className={linkClass}>{t('viewCepPdf')}</a>}

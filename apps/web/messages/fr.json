@@ -1700,6 +1700,7 @@
     "transferDate": "Date",
     "attempts": "Requêtes à Banxico",
     "cep": "Résultat Banxico",
+    "cepKinds": { "found": "Trouvé", "not_found": "Pas encore trouvé", "not_available": "CEP pas encore disponible", "limit": "Limite de requêtes atteinte", "error": "Erreur de requête" },
     "viewProof": "Voir le justificatif",
     "viewCepPdf": "CEP (PDF)",
     "viewCepXml": "CEP (XML)",

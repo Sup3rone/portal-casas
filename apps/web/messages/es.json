@@ -1699,6 +1699,7 @@
     "transferDate": "Fecha",
     "attempts": "Consultas a Banxico",
     "cep": "Resultado de Banxico",
+    "cepKinds": { "found": "Encontrado", "not_found": "Aún no aparece", "not_available": "CEP todavía no disponible", "limit": "Límite de consultas", "error": "Error al consultar" },
     "viewProof": "Ver comprobante",
     "viewCepPdf": "CEP (PDF)",
     "viewCepXml": "CEP (XML)",

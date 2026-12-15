@@ -1699,6 +1699,7 @@
     "transferDate": "Date",
     "attempts": "Banxico queries",
     "cep": "Banxico result",
+    "cepKinds": { "found": "Found", "not_found": "Not found yet", "not_available": "CEP not available yet", "limit": "Query limit reached", "error": "Query error" },
     "viewProof": "View receipt",
     "viewCepPdf": "CEP (PDF)",
     "viewCepXml": "CEP (XML)",

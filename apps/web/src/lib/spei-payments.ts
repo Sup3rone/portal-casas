@@ -31,6 +31,7 @@ const FOLIO_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newFolio() { return 'AL' + [...randomBytes(8)].map(byte => FOLIO_CHARS[byte % FOLIO_CHARS.length]).join(''); }
 function newToken() { return randomBytes(24).toString('base64url'); }
 export function paymentPath(token: string) { return `/pago/${token}`; }
+const errorCode = (error: unknown) => { const value = error as { code?: unknown; cause?: { code?: unknown } } | null; return String(value?.code ?? value?.cause?.code ?? ''); };
 /** Primer día (México) en que puede haberse hecho la transferencia de un cobro: el día anterior a crearlo. */
 const notBefore = (createdAt: Date | string) => inquiryToday(new Date(new Date(createdAt).getTime() - 86_400_000));
 
@@ -85,12 +86,20 @@ export async function setPropertyAccount(actor: Actor, propertyId: string, input
   const holder = typeof body.holder === 'string' ? body.holder.trim() : '';
   if (!validClabe(clabe)) throw new PaymentError('INVALID_CLABE');
   if (!holder || holder.length > 120) throw new PaymentError('INVALID_PAYMENT_DATA');
-  const current = await propertyAccount(actor, id);
-  if (current && current.clabe === clabe && current.holder === holder) return current;
-  await db.update(bankAccounts).set({ active: false }).where(and(eq(bankAccounts.propertyId, id), eq(bankAccounts.active, true)));
+  const [current] = await db.select({ id: bankAccounts.id, holder: bankAccounts.holder, clabe: bankAccounts.clabe }).from(bankAccounts)
+    .where(and(eq(bankAccounts.propertyId, id), eq(bankAccounts.active, true))).limit(1);
+  if (current && current.clabe === clabe && current.holder === holder) return { bankName: clabeBankName(clabe)!, holder, clabe };
+  if (current) await db.update(bankAccounts).set({ active: false }).where(and(eq(bankAccounts.id, current.id), eq(bankAccounts.active, true)));
   try {
     await db.insert(bankAccounts).values({ id: randomUUID(), bankName: clabeBankName(clabe)!, holder, clabe, propertyId: id, createdById: actor.id, active: true, createdAt: now });
-  } catch { throw new PaymentError('DUPLICATE_CLABE'); } // otra captura de la misma casa ganó al mismo tiempo (índice único)
+  } catch (error) {
+    // 23505 = otra captura de la misma casa ganó al mismo tiempo (índice único): esa queda. Cualquier otro fallo: se
+    // devuelve la cuenta anterior (sin pisar una que ya esté activa) para que la casa no se quede sin cuenta.
+    if (errorCode(error) === '23505') throw new PaymentError('DUPLICATE_CLABE');
+    if (current) await db.update(bankAccounts).set({ active: true }).where(and(eq(bankAccounts.id, current.id),
+      sql`not exists (select 1 from "BankAccount" where "propertyId" = ${id} and "active")`)).catch(() => undefined);
+    throw error;
+  }
   return { bankName: clabeBankName(clabe)!, holder, clabe };
 }
 /** Quitar la cuenta: la casa deja de poder cobrar (los cobros abiertos siguen con su cuenta). */
@@ -297,8 +306,7 @@ export async function verifyOrder(orderId: string, now = new Date()) {
   const at = now.toISOString();
   if (outcome.kind === 'found') {
     const { transfer } = outcome;
-    const ownAccounts = (await db.select({ clabe: bankAccounts.clabe }).from(bankAccounts)).map(account => account.clabe);
-    const reason = transfer.beneficiary.account !== account.clabe || !ownAccounts.includes(transfer.beneficiary.account) ? 'la cuenta destino del CEP no es la del cobro'
+    const reason = transfer.beneficiary.account !== account.clabe ? 'la cuenta destino del CEP no es la del cobro'
       : transfer.amountCents !== order.amountCents ? `el monto del CEP (${formatCents(transfer.amountCents)}) no es el del cobro`
       : transfer.trackingKey && transfer.trackingKey.toUpperCase() !== proof.trackingKey ? 'la clave de rastreo del CEP no coincide'
       : transfer.operationDate && transfer.operationDate < notBefore(order.createdAt) ? 'la transferencia es anterior al cobro' : null;
@@ -371,7 +379,8 @@ async function notify(orderId: string, status: 'pagado' | 'revision_manual', rea
   try {
     const detail = await loadOrder(orderId);
     if (!detail?.property?.ownerId) return;
-    const [owner] = await db.select({ email: users.email }).from(users).where(eq(users.id, detail.property.ownerId)).limit(1);
+    const [owner] = await db.select({ email: users.email }).from(users)
+      .where(and(eq(users.id, detail.property.ownerId), inArray(users.role, ['ADMIN', 'COLLABORATOR']))).limit(1);
     const to = owner?.email ? [owner.email] : [];
     if (!to.length) return;
     const proof = detail.proofs.find(item => !item.discardedAt) ?? detail.proofs[0];

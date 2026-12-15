@@ -316,6 +316,13 @@ async function main() {
   assert.equal((await dropAccount('a', 'pa')).status, 200);
   as('a'); assert.equal((await (await createRoute.POST(json('/x', { amount: '10', description: 'x', propertyId: 'pa' }))).json()).code, 'NO_ACCOUNT');
   assert.equal((await lib.publicOrder(after18.token)).clabe, OTHER, 'quitarla no rompe el cobro abierto');
+  // El aviso solo a un colaborador vigente: si perdió el rol, no se le manda la CLABE.
+  assert.equal((await putAccount('a', 'pa', { clabe: CLABE, holder: 'Alia SA' })).status, 200);
+  const r6 = await newOrder('100'); await upload(r6.token, proofForm({ trackingKey: 'R6' }));
+  memory.prepare('UPDATE "User" SET role = ? WHERE id = ?').run('CLIENT', 'a'); mails.length = 0;
+  banxico.next = 'found'; banxico.cep = { account: CLABE, amount: '100.00', key: 'R6' };
+  assert.equal(await lib.verifyOrder(r6.id, new Date()), 'paid'); assert.equal(mails.length, 0, 'sin correo a quien ya no es colaborador');
+  memory.prepare('UPDATE "User" SET role = ? WHERE id = ?').run('COLLABORATOR', 'a');
 
   // 16. SQL: aditivo, con el índice único parcial.
   const ddl = fs.readFileSync('scripts/sql/spei-payments.sql', 'utf8');
@@ -325,6 +332,7 @@ async function main() {
   assert.ok(!/^\s*(drop table|delete|truncate)\b/im.test(body), 'cobro por casa: sin borrar datos');
   assert.match(body, /ADD COLUMN IF NOT EXISTS "propertyId" text REFERENCES "Property"\("id"\) ON DELETE CASCADE/);
   assert.match(body, /DROP CONSTRAINT IF EXISTS "BankAccount_clabe_key"/);
+  assert.match(body, /RAISE EXCEPTION 'Hay cobros abiertos con una CLABE sin casa/, 'guarda: no deja cobros abiertos sin dueño');
   assert.match(body, /CREATE UNIQUE INDEX IF NOT EXISTS "BankAccount_property_active_unique" ON "BankAccount" \("propertyId"\) WHERE "active"/);
   console.log('OK test-spei-payments');
 }

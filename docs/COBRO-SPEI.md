@@ -18,13 +18,21 @@ clave de rastreo y el portal confirma el pago con el **CEP de Banxico**. Todo co
    banco y la fecha. Estado → `verificando`.
 3. **Verificación** (`lib/cep.ts` + `lib/spei-payments.ts`): se consulta a Banxico con fecha, clave, banco emisor,
    banco receptor (sale de la CLABE), cuenta y monto.
-   - CEP encontrado, la cuenta destino es la del cobro (y una de nuestras CLABEs) y el monto es exacto → `pagado`; el
+   - CEP encontrado, la cuenta destino es la CLABE de ese cobro y el monto es exacto → `pagado`; el
      XML y el PDF del CEP se guardan en Blob privado; correo al colaborador de la casa.
    - CEP aún no existe → sigue `verificando`. Reintentos: 1, 2, 5 y luego cada 10 min, hasta **24 h** → `revision_manual`.
    - El CEP no cuadra (cuenta o monto) o Banxico falla **3 veces seguidas** → `revision_manual`; correo al colaborador.
 4. **El colaborador** en el detalle del cobro ve el comprobante, el CEP y la bitácora, y puede **aprobar** (→ `pagado`) o
    **rechazar** (→ vuelve a `pendiente_pago`, el comprobante se descarta y su clave queda libre; el cliente ve el motivo).
    Tope: 5 comprobantes por cobro; 10 subidas cada 15 min por IP.
+
+## Reasignar una casa a otro colaborador
+
+El dueño de los cobros es el `ownerId` **actual** de la casa. Si alguna vez se cambia por SQL, antes hay que **quitar la
+cuenta de la casa** (`UPDATE "BankAccount" SET "active" = false WHERE "propertyId" = '<casa>' AND "active"`) y cerrar
+sus cobros abiertos: si no, el colaborador nuevo vería los cobros del anterior y podría cobrar a su CLABE. La app no tiene
+hoy ninguna pantalla que cambie el `ownerId`. El aviso por correo solo le llega al colaborador si sigue siendo ADMIN o
+COLLABORATOR.
 
 ## Lo que Banxico NO dice
 

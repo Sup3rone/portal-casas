@@ -168,7 +168,7 @@ export async function decideSellerRequest(actor: RequestDecider, requestId: stri
     throw new PanelValidationError('conflict');
   }
   await notify(row.id, 'approved');
-  return { status: 'approved' as const };
+  return { status: 'approved' as const, propertyId: row.propertyId, start, end };
 }
 
 /** El vendedor libera su solicitud (pendiente o apartada): se borra el apartado. 404 si no es suya o ya terminó. */

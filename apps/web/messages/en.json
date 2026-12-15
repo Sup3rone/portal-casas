@@ -1585,6 +1585,9 @@
     "noPrice": "No rate"
   },
   "sellerRequests": {
+    "airbnbDelay": "Dates held. Airbnb takes about 3 hours to see it; block them on Airbnb too.",
+    "airbnbNotifyOwner": "Send a WhatsApp to block it on Airbnb",
+    "airbnbOpen": "Open the calendar on Airbnb",
     "mine": "My requests",
     "incoming": "Seller requests",
     "clientName": "Client name",

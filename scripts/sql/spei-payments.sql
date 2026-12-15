@@ -69,7 +69,7 @@ COMMIT;
 -- Verificación (solo lectura):
 -- SELECT table_name, count(*) FROM information_schema.columns
 --   WHERE table_name IN ('BankAccount', 'PaymentOrder', 'PaymentProof', 'PaymentEvent') GROUP BY table_name;
---   -- BankAccount 6, PaymentOrder 11, PaymentProof 14, PaymentEvent 7
+--   -- BankAccount 6, PaymentOrder 12, PaymentProof 14, PaymentEvent 7
 -- SELECT indexname FROM pg_indexes WHERE indexname = 'PaymentProof_trackingKey_unique';  -- 1 fila
 
 -- Semilla de prueba (SOLO en Respaldo; CLABE de ejemplo, no real):

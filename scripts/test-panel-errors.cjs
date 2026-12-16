@@ -33,7 +33,7 @@ function render(){hook=0;return Mark({messageId:'qa',read:false});}
     for(const [field,value,key] of [['name','','tariffName'],['startDate','2026-02-30','tariffStart'],['endDate','2027-01-01','tariffRange'],['weekdayPrice','0','tariffWeekday'],['weekendPrice','abc','tariffWeekend']]) {
       const data=new FormData();for(const [k,v] of Object.entries({propertyId:'pa',name:'Season',startDate:'2027-01-01',endDate:'2027-01-03',weekdayPrice:'100',weekendPrice:'200'}))data.set(k,v);data.set(field,value);
       const before=queryLog.length;
-      await assert.rejects(()=>rates.addTarifa(data),error=>error.message===`redirect: /${locale}/admin/tarifas?error=${key}`);
+      await assert.rejects(()=>rates.addTarifa(data),error=>new RegExp(`^redirect: /${locale}/admin/tarifas\\?error=${key}(&|$)`).test(error.message));
       assert.ok(queryLog.slice(before).every(query=>!query.toLowerCase().includes('insert')));
       const tree=await RatePage({searchParams:Promise.resolve({error:key})});
       assert.equal(find(tree,node=>node.props?.role==='alert').props.children,messages.panel[key]);

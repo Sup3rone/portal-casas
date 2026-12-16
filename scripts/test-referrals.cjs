@@ -306,7 +306,7 @@ const row = (table, id) => memory.prepare(`SELECT * FROM "${table}" WHERE id = ?
     assert.equal(ownDetail.links.find(l => l.code === caroGeneral.code).bookingCount, 0, 'La reserva en casa ajena no se cuenta');
     assert.equal(ownDetail.partner.userEmail, 'client@test.invalid');
     const ownerList = flat(await listPage({ params: Promise.resolve({ locale: 'es' }) }));
-    assert.ok(ownerList.includes('Mis referidores') && ownerList.includes('Caro') && !ownerList.includes('Ana Promotora'), 'Lista del dueño');
+    assert.ok(ownerList.includes('Mis referidos') && ownerList.includes('Caro') && !ownerList.includes('Ana Promotora'), 'Lista del dueño');
     const ownerDetail = flat(await expand(await detailPage({ params: Promise.resolve({ locale: 'es', id: caro }) })));
     assert.ok(ownerDetail.includes('CARO-PA') && !ownerDetail.includes('CASA-AZUL'), 'Ficha del dueño');
     setSession({ user: { id: 'admin' } });

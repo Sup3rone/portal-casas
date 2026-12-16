@@ -68,7 +68,8 @@ export default async function EditPropertyPage({ params, searchParams }: { param
     {bankAccount !== undefined && <PropertyBankAccount propertyId={id} account={bankAccount} />}
     </div>
     </PropertyRentalType>
-    <div data-tab-panel="photos" className="grid gap-6">
+    {/* T-6269: «Subir fotos» del alta llega con #fotos y PropertyTabs abre esta pestaña. */}
+    <div id="fotos" data-tab-panel="photos" className="grid scroll-mt-24 gap-6">
     {resources.media.length > 0 && <SectionSlider slides={resources.media} />}
     <ResourceEditor propertyId={id} resource="media" items={resources.media.filter(item => item.type === 'PHOTO')} />
     {/* <SectionBackgroundEditor property={property} media={resources.media} /> */}

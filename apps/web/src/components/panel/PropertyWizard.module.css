@@ -1,17 +1,15 @@
-/* T-5707: el asistente de alta muestra un paso a la vez. Los campos siguen dentro del mismo <form> (se envían todos al
-   guardar); solo se ocultan los de otros pasos y, en el paso 1, los idiomas no elegidos. */
-.wizard[data-current-step="1"] [data-step]:not([data-step="1"]),
-.wizard[data-current-step="2"] [data-step]:not([data-step="2"]),
-.wizard[data-current-step="3"] [data-step]:not([data-step="3"]),
-.wizard[data-current-step="4"] [data-step]:not([data-step="4"]),
-.wizard[data-current-step="5"] [data-step]:not([data-step="5"]),
-.wizard[data-current-step="6"] [data-step]:not([data-step="6"]),
+/* T-5707: los campos están todos en el mismo <form> (se envían todos al guardar). T-6269 (V5): ya no se ocultan los
+   apartados (van seguidos); solo, en el apartado 1, los idiomas no elegidos. */
 .wizard[data-lang="es"] [data-lang]:not([data-lang="es"]),
 .wizard[data-lang="en"] [data-lang]:not([data-lang="en"]),
 .wizard[data-lang="fr"] [data-lang]:not([data-lang="fr"]) { display: none !important; }
 /* El botón de guardar del formulario lo sustituyen los del asistente. */
 .wizard [data-form-save] { display: none !important; }
-.wizard[data-current-step="4"] form { display: none; }
+/* Índice fijo al desplazarse: arriba y horizontal en el celular; columna a la izquierda en escritorio. */
+.index { position: sticky; top: 0; z-index: 10; background-color: var(--panel-canvas, #f8f3ee); padding-block: .25rem; }
+:global(.dark) .index { background-color: var(--panel-canvas, #211a16); }
+@media (min-width: 1024px) { .index { top: 1.5rem; background-color: transparent; } :global(.dark) .index { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .wizard * { scroll-behavior: auto !important; } }
 /* panel-skin pinta todos los botones; estos se ven como el menú (pasos), píldora clara y acción principal oscura. */
 :global(.panel-skin) .wizard button.step { justify-content: flex-start; min-width: 0; background-color: transparent; color: var(--panel-muted); font-weight: 400; }
 :global(.panel-skin) .wizard button.step:hover:not([aria-current]) { background-color: var(--panel-accent); }

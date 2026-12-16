@@ -9,6 +9,7 @@ import { panelProperty } from '@/lib/panel-server';
 import { propertyBlocks } from '@/lib/occupation-calendar';
 import { propertySearch } from '@/lib/property-search';
 import { inquiryToday } from '@/lib/inquiry-validation';
+import { fechaDisponible } from '@/lib/reservationDates';
 import { quoteStay } from '@/lib/stay-quote';
 import { formatMoney } from '@/lib/booking-breakdown';
 import PropertyGallery from '@/components/PropertyGallery';
@@ -55,6 +56,21 @@ export default async function VendorPropertyPage({ params, searchParams }: { par
   const requested = typeof query.month === 'string' ? MONTH.exec(query.month) : null;
   const [year, month] = (requested ? [requested[1], requested[2]] : (chosen ? filters.start : inquiryToday()).split('-')).map(Number);
   const cells = monthCells(year, month, occupied, chosen ? { start: filters.start, end: filters.end } : undefined);
+  // T-6269 (V1): llegada y salida también tocando el mes. Llegada sola en la URL = falta la salida (pendiente).
+  const today = inquiryToday();
+  const rawStart = typeof query.start === 'string' ? query.start : '', rawEnd = typeof query.end === 'string' ? query.end : '';
+  const pending = !rawEnd && fechaDisponible(rawStart, [], today) && !occupied.some(range => rawStart >= range.start && rawStart < range.end) ? rawStart : '';
+  const guestsQuery: Record<string, string> = filters.guests ? { guests: String(filters.guests) } : {};
+  const stayHref = (start: string, end?: string) => `/panel/vender/${property.id}?${new URLSearchParams({ month: `${year}-${String(month).padStart(2, '0')}`, start, ...(end ? { end } : {}), ...guestsQuery })}`;
+  const dayHref = (day: number) => {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (date < today) return null;
+    const busy = occupied.some(range => date >= range.start && date < range.end);
+    // Con llegada pendiente, un día posterior es la salida (puede estar ocupado: esa noche no se usa); si en medio hay
+    // algo ocupado, la página lo dice al cotizar.
+    if (pending && date > pending) return stayHref(pending, date);
+    return busy ? null : stayHref(date);
+  };
   const search = new URLSearchParams(chosen ? { start: filters.start, end: filters.end, ...(filters.guests ? { guests: String(filters.guests) } : {}) } : {}).toString();
   const monthHref = (value: string) => `/panel/vender/${property.id}?${new URLSearchParams({ month: value, ...Object.fromEntries(new URLSearchParams(search)) })}`;
   const dateLabel = (value: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'));
@@ -63,7 +79,7 @@ export default async function VendorPropertyPage({ params, searchParams }: { par
   const title = locale === 'en' ? property.titleEn : locale === 'fr' ? property.titleFr : property.titleEs;
   const money = (value: number | null) => value == null ? t('noPrice') : formatMoney(String(value), locale);
   const slides = mediaRows.map(row => ({ url: row.url, type: row.type === 'VIDEO' ? 'VIDEO' as const : 'PHOTO' as const }));
-  const notice = filters.invalid || tooLong ? t('invalid') : !chosen ? t('pickStay') : quote?.overlap ? t('occupied') : null;
+  const notice = pending ? t('pickCheckout', { start: dateLabel(pending) }) : filters.invalid || tooLong ? t('invalid') : !chosen ? t('pickStay') : quote?.overlap ? t('occupied') : null;
   const chip = 'rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold dark:bg-gray-800';
 
   return <section className="space-y-5">
@@ -78,11 +94,21 @@ export default async function VendorPropertyPage({ params, searchParams }: { par
     </div>
     {slides.length > 0 && <PropertyGallery slides={slides} />}
     <div className="grid gap-5 md:grid-cols-2">
-      <MonthAvailability cells={cells} prevHref={monthHref(shift(year, month, -1))} nextHref={monthHref(shift(year, month, 1))} labels={{
+      <div className="space-y-3">
+      {/* T-6269 (V1): fechas escritas o tocadas en el mes; ambas llevan a la misma URL y el servidor valida y cotiza. */}
+      <form method="get" action={`/${locale}/panel/vender/${property.id}`} className="grid grid-cols-2 items-end gap-3 rounded-2xl border border-gray-200 p-4 dark:border-gray-700">
+        <label className="block text-sm font-semibold">{t('start')}<input type="date" name="start" min={today} defaultValue={pending || (chosen ? filters.start : '')} className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 dark:border-gray-600 dark:bg-gray-900" /></label>
+        <label className="block text-sm font-semibold">{t('end')}<input type="date" name="end" min={pending || today} defaultValue={chosen ? filters.end : ''} className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 dark:border-gray-600 dark:bg-gray-900" /></label>
+        {filters.guests ? <input type="hidden" name="guests" value={String(filters.guests)} /> : null}
+        <p className="col-span-2 text-sm text-gray-600 dark:text-gray-300">{t('tapDays')}</p>
+        <button className="col-span-2 min-h-11 rounded-full border border-[#8a7f70] px-4 font-bold dark:border-gray-500">{t('checkDates')}</button>
+      </form>
+      <MonthAvailability dayHref={dayHref} cells={cells} prevHref={monthHref(shift(year, month, -1))} nextHref={monthHref(shift(year, month, 1))} labels={{
         title: new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1))),
         weekdays, prev: t('prevMonth'), next: t('nextMonth'),
         legend: { free: t('legendFree'), occupied: t('legendOccupied'), selected: t('legendSelected'), checkout: t('legendCheckout') },
       }} />
+      </div>
       <div className="space-y-4">
         <section className="space-y-2 rounded-2xl border border-gray-200 p-4 dark:border-gray-700">
           <h2 className="text-lg font-semibold">{t('rates')}</h2>

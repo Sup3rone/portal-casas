@@ -64,9 +64,12 @@ async function main() {
       assert.ok(invalid.includes(t('invalid')));
       assert.ok(!invalid.includes(`/${locale}/panel/vender/pa`));
     }
-    // Sin fechas → se piden, sin tarjetas.
+    // T-6269 (V1): sin fechas → «Nueva reserva» empieza por la casa: las propias (con borradores), nunca las ajenas.
     const empty = await show({});
-    assert.ok(empty.includes(t('pickDates')) && !empty.includes(`/${locale}/panel/vender/pa`));
+    assert.ok(empty.includes(t('housesTitle')) && empty.includes(`/${locale}/panel/vender/pa"`) && !empty.includes(`/${locale}/panel/vender/pb"`));
+    // Búsqueda por nombre/ubicación: sin coincidencias lo dice.
+    const nothing = await show({ q: 'zzz-no-existe' });
+    assert.ok(nothing.includes(t('noHousesMatch')) && !nothing.includes(`/${locale}/panel/vender/pa"`));
     // Nada libre → mensaje propio.
     const none = await show({ start, end, guests: '99' });
     assert.ok(none.includes(t('empty')) && !none.includes(`/${locale}/panel/vender/pa`));

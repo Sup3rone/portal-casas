@@ -33,7 +33,9 @@ const tone: Record<DayState, string> = {
 
 export type MonthLabels = { title: string; weekdays: string[]; prev: string; next: string; legend: Record<DayState, string> };
 
-export default function MonthAvailability({ cells, labels, prevHref, nextHref }: { cells: MonthCell[]; labels: MonthLabels; prevHref: string; nextHref: string }) {
+// T-6269 (V1 de la diseñadora): con dayHref los días se pueden tocar para elegir llegada y salida (enlaces: el servidor
+// valida y cotiza igual que con el formulario de fechas). Sin dayHref, el mes se ve como antes.
+export default function MonthAvailability({ cells, labels, prevHref, nextHref, dayHref }: { cells: MonthCell[]; labels: MonthLabels; prevHref: string; nextHref: string; dayHref?: (day: number) => string | null }) {
   const arrow = 'flex h-11 w-11 items-center justify-center rounded-full border border-gray-300 text-xl dark:border-gray-600';
   return <section aria-label={labels.title} className="space-y-3 rounded-2xl border border-gray-200 p-4 dark:border-gray-700">
     <div className="flex items-center justify-between gap-3">
@@ -47,8 +49,11 @@ export default function MonthAvailability({ cells, labels, prevHref, nextHref }:
     <ol className="grid grid-cols-7 gap-1">
       {cells.map((cell, index) => cell.day === null
         ? <li key={'pad' + index} aria-hidden="true" />
-        : <li key={cell.day} data-day={cell.day} data-state={cell.state} aria-label={`${cell.day}: ${labels.legend[cell.state]}`}
-            className={`flex aspect-square min-h-10 items-center justify-center rounded-lg text-base ${tone[cell.state]}`}>{cell.day}</li>)}
+        : (() => { const href = dayHref?.(cell.day!) ?? null;
+          return <li key={cell.day} data-day={cell.day} data-state={cell.state} aria-label={href ? undefined : `${cell.day}: ${labels.legend[cell.state]}`}
+            className={`flex aspect-square min-h-11 items-center justify-center rounded-lg text-base ${tone[cell.state]}`}>
+            {href ? <Link href={href} scroll={false} aria-label={`${cell.day}: ${labels.legend[cell.state]}`} className="flex h-full w-full items-center justify-center rounded-lg hover:ring-2 hover:ring-inset hover:ring-current focus-visible:ring-2">{cell.day}</Link> : cell.day}
+          </li>; })())}
     </ol>
     <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
       {(Object.keys(tone) as DayState[]).map(state => <li key={state} className="flex items-center gap-2">

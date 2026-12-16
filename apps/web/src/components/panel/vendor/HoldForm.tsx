@@ -11,7 +11,8 @@ const field = 'min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 p
 // T-6269 (V2 de la diseñadora): referidor opcional. Solo se manda su id; el servidor revisa que sea de quien aparta y
 // esté activo, y el % se congela al confirmar la reserva (no aquí ni desde el navegador).
 export type HoldReferrer = { id: string; name: string; percent: string };
-export default function HoldForm({ propertyId, start, end, guests, referrers = [] }: { propertyId: string; start: string; end: string; guests: number; referrers?: HoldReferrer[] }) {
+// automatic = quien aparta es referidor: por defecto la comisión es suya (como antes); «Sin referidor» la quita de verdad.
+export default function HoldForm({ propertyId, start, end, guests, referrers = [], automatic = null }: { propertyId: string; start: string; end: string; guests: number; referrers?: HoldReferrer[]; automatic?: { percent: string } | null }) {
   const t = useTranslations('vendor'), router = useRouter(), id = useId();
   const [status, setStatus] = useState<'idle' | 'busy' | 'held' | 'taken' | 'error'>('idle');
   const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
@@ -47,11 +48,12 @@ export default function HoldForm({ propertyId, start, end, guests, referrers = [
     <input id={id + '-email'} name="email" type="email" maxLength={254} className={field} />
     <label htmlFor={id + '-note'} className="block text-sm font-semibold">{t('clientNote')}</label>
     <textarea id={id + '-note'} name="note" rows={2} maxLength={1000} className={field} />
-    {referrers.length > 0 && <fieldset className="space-y-2 border-t pt-3 dark:border-gray-700">
+    {(referrers.length > 0 || automatic) && <fieldset className="space-y-2 border-t pt-3 dark:border-gray-700">
       <legend className="text-sm font-semibold">{t('referrerTitle')}</legend>
       <label htmlFor={id + '-partner'} className="block text-sm">{t('referrerLabel')}</label>
       <select id={id + '-partner'} name="partnerId" defaultValue="" className={field}>
-        <option value="">{t('referrerNone')}</option>
+        {automatic && <option value="">{t('referrerAuto', { percent: automatic.percent })}</option>}
+        <option value={automatic ? 'none' : ''}>{t('referrerNone')}</option>
         {referrers.map(referrer => <option key={referrer.id} value={referrer.id}>{t('referrerOption', { name: referrer.name, percent: referrer.percent })}</option>)}
       </select>
       <p className="text-xs text-gray-600 dark:text-gray-300">{t('referrerHelp')} <Link href="/panel/referidos" className="font-semibold underline">{t('referrerManage')}</Link></p>

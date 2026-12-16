@@ -1300,6 +1300,7 @@
     "referrerTitle": "Referidos y comisión",
     "referrerLabel": "Referido por (opcional)",
     "referrerNone": "Sin referidor — reserva propia",
+    "referrerAuto": "Automático: tú como referidor · {percent} %",
     "referrerOption": "{name} · {percent} %",
     "referrerHelp": "La comisión se calcula sobre la renta, sin aseo ni impuestos, con el % que tenga el referidor al confirmar la reserva.",
     "referrerManage": "Mis referidos",

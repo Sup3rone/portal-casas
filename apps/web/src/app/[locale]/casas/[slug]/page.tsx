@@ -59,7 +59,9 @@ export default async function PropertyPage({ params }: { params: Promise<{ local
     isAnnual ? Promise.resolve<{ startDate: string; endDate: string }[]>([]) : db.select({ startDate: bookings.startDate, endDate: bookings.endDate })
       .from(bookings).where(eq(bookings.propertyId, property.id)).orderBy(bookings.startDate),
     isAnnual ? Promise.resolve([]) : propertyBlocks(property.id),
-    isAnnual ? Promise.resolve([]) : db.select().from(seasonRates).where(eq(seasonRates.propertyId, property.id)),
+    // T-6269: columnas explícitas (sin groupId) para no depender del orden SQL → deploy en esta página.
+    isAnnual ? Promise.resolve([]) : db.select({ id: seasonRates.id, propertyId: seasonRates.propertyId, name: seasonRates.name, startDate: seasonRates.startDate, endDate: seasonRates.endDate,
+      weekdayPrice: seasonRates.weekdayPrice, weekendPrice: seasonRates.weekendPrice, priority: seasonRates.priority, createdAt: seasonRates.createdAt }).from(seasonRates).where(eq(seasonRates.propertyId, property.id)),
     getTranslations({ locale }),
   ]);
   const titleFor = (section: PropertySectionKey) => sectionTitle(property.sectionTitles?.titles, section, locale, t('details.' + propertySectionLabels[section]));

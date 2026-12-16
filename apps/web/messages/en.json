@@ -1300,6 +1300,7 @@
     "referrerTitle": "Referrals and commission",
     "referrerLabel": "Referred by (optional)",
     "referrerNone": "No referrer — own booking",
+    "referrerAuto": "Automatic: you as referrer · {percent}%",
     "referrerOption": "{name} · {percent}%",
     "referrerHelp": "Commission is calculated on the rent, without cleaning or taxes, using the referrer’s % when the booking is confirmed.",
     "referrerManage": "My referrers",

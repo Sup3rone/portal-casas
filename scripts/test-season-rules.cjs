@@ -131,5 +131,12 @@ const redirectError = key => error => error.message.startsWith('redirect: /es/pa
   assert.equal(price('2027-01-16').price, 6000, 'sábado dentro de «Enero alto»');
   assert.equal(price('2027-01-14').season, 'Enero alto', 'prioridad mayor gana en el cruce');
   assert.equal(quoteStay('2027-02-09', '2027-02-14', pricing).total, 5000 + 5000 + 5000 + 5000 + 3400);
+  // Revisión de dinero: la ficha (rangos sueltos, se propagan al grupo) usa las mismas reglas que el editor nuevo.
+  const { resourceInput } = load('apps/web/src/lib/panel-validation.ts');
+  const rate = { name: 'Alta', startDate: '2027-01-01', endDate: '2027-01-05', weekdayPrice: 1000, weekendPrice: 1200, priority: 5 };
+  assert.equal(resourceInput('rates', rate).weekdayPrice, 1000);
+  for (const bad of [{ weekdayPrice: 0 }, { weekendPrice: 0 }, { priority: 1001 }, { priority: -1001 }])
+    assert.throws(() => resourceInput('rates', { ...rate, ...bad }), error => error.message === 'validation', JSON.stringify(bad));
+  assert.equal(resourceInput('rates', { ...rate, priority: 1000 }).priority, 1000);
   console.log('OK V11 tarifas: reglas, rangos múltiples, choques de prioridad, edición atómica, borrado completo, tarifa fija y motor de cotización.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

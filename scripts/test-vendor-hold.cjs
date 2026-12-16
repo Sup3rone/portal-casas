@@ -133,16 +133,24 @@ async function main() {
     await assert.rejects(() => holdDates(holdInput({ ...base, start: plus(110), end: plus(111), partnerId }), ownerA), error => error.message === 'validation', partnerId);
     assert.deepEqual([count('Message'), count('BlockDate')], writes, 'sin escribir: ' + partnerId);
   }
-  // El ADMIN puede atribuir a cualquier referidor activo.
-  const byAdmin = await holdDates(holdInput({ ...base, start: plus(120), end: plus(121), partnerId: 'pt-b' }), admin);
-  assert.equal(memory.prepare('SELECT "referredByPartnerId" p FROM "Message" WHERE id = ?').get(byAdmin.messageId).p, 'pt-b');
-  // Pantalla: el selector muestra solo los referidores activos del dueño, con su %.
+  // «Sin referidor» de verdad: quien aparta es referidor (pt-a) pero elige 'none' → la consulta queda sin atribución.
+  const ownBooking = await holdDates(holdInput({ ...base, start: plus(103), end: plus(104), partnerId: 'none' }), ownerA);
+  assert.deepEqual({ ...memory.prepare('SELECT "referredByPartnerId" p, "referralLinkId" l FROM "Message" WHERE id = ?').get(ownBooking.messageId) }, { p: null, l: null }, "'none' no atribuye ni al automático");
+  // La comisión se cobra a la casa: el ADMIN solo atribuye referidores suyos (sin dueño) o del dueño de ESA casa.
+  const ownerOfPa = memory.prepare('SELECT "ownerId" o FROM "Property" WHERE id = ?').get('pa').o;
+  assert.equal(ownerOfPa, 'a');
+  await assert.rejects(() => holdDates(holdInput({ ...base, start: plus(120), end: plus(121), partnerId: 'pt-b' }), admin), error => error.message === 'validation', 'referidor de otro dueño');
+  const byAdmin = await holdDates(holdInput({ ...base, start: plus(120), end: plus(121), partnerId: 'pt-own' }), admin);
+  assert.equal(memory.prepare('SELECT "referredByPartnerId" p FROM "Message" WHERE id = ?').get(byAdmin.messageId).p, 'pt-own');
+  // Pantalla: «Automático» (pt-a es quien aparta) por defecto, «Sin referidor» = 'none', y solo referidores propios activos.
   setLocale('es'); setSession({ user: { id: 'a' } });
   const esMessages = JSON.parse(fs.readFileSync(path.join(__dirname, '../apps/web/messages/es.json'), 'utf8'));
   const picker = renderToStaticMarkup(React.createElement(NextIntlClientProvider, { locale: 'es', messages: esMessages, timeZone: 'America/Mexico_City' },
     await quotePage({ params: Promise.resolve({ locale: 'es', id: 'pa' }), searchParams: Promise.resolve({ start: plus(130), end: plus(132), guests: '2' }) })));
   assert.ok(picker.includes('name="partnerId"') && picker.includes('value="pt-own"') && picker.includes('Inmobiliaria Demo · 10.00 %'), 'referidor propio activo');
-  assert.ok(!picker.includes('value="pt-off"') && !picker.includes('value="pt-b"'), 'sin inactivos ni ajenos');
+  assert.ok(picker.includes('<option value="" selected="">Automático: tú como referidor · 10.00 %</option>') || /<option value=""[^>]*>Automático: tú como referidor/.test(picker), 'automático por defecto');
+  assert.ok(picker.includes('<option value="none">Sin referidor — reserva propia</option>'), 'sin referidor explícito');
+  assert.ok(!picker.includes('value="pt-off"') && !picker.includes('value="pt-b"') && !picker.includes('value="pt-a"'), 'sin inactivos, ajenos ni duplicar el automático');
   console.log('apartar = consulta + bloqueo, sin huérfanos, uno gana, permisos, liberar y rutas OK');
   memory.close();
 }

@@ -42,7 +42,9 @@ export default async function VendorPropertyPage({ params, searchParams }: { par
     db.select({ url: media.url, type: media.type }).from(media).where(eq(media.propertyId, property.id)).orderBy(desc(media.isCover), asc(media.order), asc(media.id)),
     db.select({ startDate: bookings.startDate, endDate: bookings.endDate }).from(bookings).where(eq(bookings.propertyId, property.id)),
     propertyBlocks(property.id),
-    isAnnual ? Promise.resolve([]) : db.select().from(seasonRates).where(eq(seasonRates.propertyId, property.id)),
+    // T-6269: columnas explícitas (sin groupId) para no depender del orden SQL → deploy en esta página.
+    isAnnual ? Promise.resolve([]) : db.select({ id: seasonRates.id, propertyId: seasonRates.propertyId, name: seasonRates.name, startDate: seasonRates.startDate, endDate: seasonRates.endDate,
+      weekdayPrice: seasonRates.weekdayPrice, weekendPrice: seasonRates.weekendPrice, priority: seasonRates.priority, createdAt: seasonRates.createdAt }).from(seasonRates).where(eq(seasonRates.propertyId, property.id)),
     propertyHolds(property.id, manager),
   ]);
   const occupied = [...bookingRows, ...blockRows].map(row => ({ start: String(row.startDate), end: String(row.endDate) }));

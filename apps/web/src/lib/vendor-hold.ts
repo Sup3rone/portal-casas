@@ -9,7 +9,7 @@ import 'server-only';
 // Después se escribe la consulta; si falla, se borra el bloqueo (no quedan fechas bloqueadas sin consulta).
 import { randomUUID } from 'node:crypto';
 import { db, blockDates, messages, partners, properties, users } from '@portal/db';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { AccessError, managedProperties, managedResource, type PropertyManager } from './property-access';
 import { PanelValidationError, dateRange, number, objectBody, text } from './panel-validation';
 import { inquiryToday } from './inquiry-validation';
@@ -17,7 +17,8 @@ import { stayTooLong, vendorReferral } from './vendor-quote';
 import { sendInquiryNotice } from './inquiry-notice';
 import { managedPartners } from './referrals';
 
-// T-6269 (V2): partnerId = referidor elegido a mano (opcional). null = automático (el vendedor, si es referidor) o ninguno.
+// T-6269 (V2): partnerId = referidor elegido a mano; 'none' = ninguno a propósito (ni el automático);
+// null = automático, como antes (el vendedor, si es referidor; si no, ninguno).
 export type HoldInput = { propertyId: string; start: string; end: string; guests: number; name: string; phone: string | null; email: string | null; note: string | null; partnerId: string | null };
 
 const KEYS = ['propertyId', 'start', 'end', 'guests', 'name', 'phone', 'email', 'note', 'partnerId'];
@@ -57,7 +58,7 @@ const code = (error: unknown) => {
 
 /** Aparta: bloqueo + consulta. Lanza AccessError(404) si la casa no es suya y PanelValidationError('notAvailable') si ya no está libre. */
 export async function holdDates(input: HoldInput, manager: PropertyManager, locale: string = 'es'): Promise<{ messageId: string; blockId: string }> {
-  const [property] = await db.select({ id: properties.id, maxGuests: properties.maxGuests }).from(properties)
+  const [property] = await db.select({ id: properties.id, maxGuests: properties.maxGuests, ownerId: properties.ownerId }).from(properties)
     .where(and(eq(properties.id, input.propertyId), managedProperties(manager))).limit(1);
   if (!property) throw new AccessError(404);
   if (input.guests > Number(property.maxGuests)) throw new PanelValidationError('validation');
@@ -66,12 +67,14 @@ export async function holdDates(input: HoldInput, manager: PropertyManager, loca
     vendorReferral(manager.id, property.id),
     // T-6269 (V2): el referidor elegido debe ser de quien aparta (managedPartners: el ADMIN todos, el dueño los suyos)
     // y estar activo. El % NO se toma de aquí ni del cliente: se congela al confirmar la reserva (bookings/create).
-    input.partnerId ? db.select({ id: partners.id }).from(partners)
-      .where(and(eq(partners.id, input.partnerId), eq(partners.active, true), managedPartners(manager))).limit(1) : Promise.resolve([]),
+    // Además debe ser del ADMIN (ownerId null) o del dueño de ESTA casa: la comisión se cobra a la casa.
+    input.partnerId && input.partnerId !== 'none' ? db.select({ id: partners.id }).from(partners)
+      .where(and(eq(partners.id, input.partnerId), eq(partners.active, true), managedPartners(manager),
+        or(isNull(partners.ownerId), eq(partners.ownerId, property.ownerId)))).limit(1) : Promise.resolve([]),
   ]);
-  if (input.partnerId && !chosen) throw new PanelValidationError('validation');
-  // Elegido a mano gana sobre el automático; sin elección, como antes.
-  const referral = chosen ? { partnerId: chosen.id, linkId: null } : automatic;
+  if (input.partnerId && input.partnerId !== 'none' && !chosen) throw new PanelValidationError('validation');
+  // Elegido a mano gana sobre el automático; 'none' = sin referidor de verdad; sin elección, como antes.
+  const referral = chosen ? { partnerId: chosen.id, linkId: null } : input.partnerId === 'none' ? null : automatic;
   const blockId = randomUUID(), messageId = randomUUID();
   let claimed: { rows: unknown[] };
   try {

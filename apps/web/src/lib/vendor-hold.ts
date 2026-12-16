@@ -8,17 +8,19 @@ import 'server-only';
 // exclusión «BlockDate_no_overlap» (scripts/sql/blockdate-hold.sql), que hace fallar al segundo con 23P01.
 // Después se escribe la consulta; si falla, se borra el bloqueo (no quedan fechas bloqueadas sin consulta).
 import { randomUUID } from 'node:crypto';
-import { db, blockDates, messages, properties, users } from '@portal/db';
+import { db, blockDates, messages, partners, properties, users } from '@portal/db';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { AccessError, managedProperties, managedResource, type PropertyManager } from './property-access';
 import { PanelValidationError, dateRange, number, objectBody, text } from './panel-validation';
 import { inquiryToday } from './inquiry-validation';
 import { stayTooLong, vendorReferral } from './vendor-quote';
 import { sendInquiryNotice } from './inquiry-notice';
+import { managedPartners } from './referrals';
 
-export type HoldInput = { propertyId: string; start: string; end: string; guests: number; name: string; phone: string | null; email: string | null; note: string | null };
+// T-6269 (V2): partnerId = referidor elegido a mano (opcional). null = automático (el vendedor, si es referidor) o ninguno.
+export type HoldInput = { propertyId: string; start: string; end: string; guests: number; name: string; phone: string | null; email: string | null; note: string | null; partnerId: string | null };
 
-const KEYS = ['propertyId', 'start', 'end', 'guests', 'name', 'phone', 'email', 'note'];
+const KEYS = ['propertyId', 'start', 'end', 'guests', 'name', 'phone', 'email', 'note', 'partnerId'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function optional(value: unknown, max: number, pattern?: RegExp) {
   if (value === undefined || value === null) return null;
@@ -39,7 +41,8 @@ export function holdInput(value: unknown): HoldInput {
   const guests = number(body.guests, 1, true)!;
   const name = text(body.name);
   if (name.length > 100) throw new PanelValidationError('validation');
-  return { propertyId, start, end, guests, name, phone: optional(body.phone, 30, /^[0-9+()\s-]{7,30}$/), email: optional(body.email, 254, EMAIL), note: optional(body.note, 1000) };
+  return { propertyId, start, end, guests, name, phone: optional(body.phone, 30, /^[0-9+()\s-]{7,30}$/), email: optional(body.email, 254, EMAIL), note: optional(body.note, 1000),
+    partnerId: optional(body.partnerId, 100) };
 }
 
 const bodyText: Record<'es' | 'en' | 'fr', (seller: string, guests: number, note: string | null) => string> = {
@@ -58,10 +61,17 @@ export async function holdDates(input: HoldInput, manager: PropertyManager, loca
     .where(and(eq(properties.id, input.propertyId), managedProperties(manager))).limit(1);
   if (!property) throw new AccessError(404);
   if (input.guests > Number(property.maxGuests)) throw new PanelValidationError('validation');
-  const [[seller], referral] = await Promise.all([
+  const [[seller], automatic, [chosen]] = await Promise.all([
     db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, manager.id)).limit(1),
     vendorReferral(manager.id, property.id),
+    // T-6269 (V2): el referidor elegido debe ser de quien aparta (managedPartners: el ADMIN todos, el dueño los suyos)
+    // y estar activo. El % NO se toma de aquí ni del cliente: se congela al confirmar la reserva (bookings/create).
+    input.partnerId ? db.select({ id: partners.id }).from(partners)
+      .where(and(eq(partners.id, input.partnerId), eq(partners.active, true), managedPartners(manager))).limit(1) : Promise.resolve([]),
   ]);
+  if (input.partnerId && !chosen) throw new PanelValidationError('validation');
+  // Elegido a mano gana sobre el automático; sin elección, como antes.
+  const referral = chosen ? { partnerId: chosen.id, linkId: null } : automatic;
   const blockId = randomUUID(), messageId = randomUUID();
   let claimed: { rows: unknown[] };
   try {

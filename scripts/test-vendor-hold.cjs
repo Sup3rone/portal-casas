@@ -30,8 +30,8 @@ insert('ReferralLink', { id: 'rl-a-pa', partnerId: 'pt-a', propertyId: 'pa', cod
 
 async function main() {
   // 1) Validación de la entrada (servidor): fechas futuras [start,end), ≤ 365 noches, huéspedes 1..cupo, nombre y correo válidos.
-  assert.deepEqual(holdInput(base), { ...base });
-  assert.deepEqual(holdInput({ ...base, phone: '', email: '', note: '' }), { ...base, phone: null, email: null, note: null });
+  assert.deepEqual(holdInput(base), { ...base, partnerId: null });
+  assert.deepEqual(holdInput({ ...base, phone: '', email: '', note: '' }), { ...base, phone: null, email: null, note: null, partnerId: null });
   for (const bad of [{ name: '' }, { start: plus(-1) }, { end: start }, { end: plus(20 + 366) }, { guests: 0 }, { guests: 1.5 }, { email: 'no-es-correo' }, { start: '2026-02-30' }, { note: 'x'.repeat(1001) }, { extra: 1 }, { propertyId: '' }]) {
     assert.throws(() => holdInput({ ...base, ...bad }), error => error.message === 'validation', JSON.stringify(bad));
   }
@@ -119,6 +119,30 @@ async function main() {
     assert.ok(!house.includes('data-release="manual"'), 'un bloqueo manual no se libera desde aquí');
     console.log(locale + ': apartar y liberar en pantalla OK');
   }
+  // 9) T-6269 (V2): referidor elegido a mano. Solo los de quien aparta y activos; se guarda en la consulta (de ahí lo
+  // copia la reserva al confirmar y congela el % vigente, T-4736). Ajeno o inactivo: error de validación, sin escribir.
+  insert('Partner', { id: 'pt-own', name: 'Inmobiliaria Demo', commissionPercent: '10.00', active: 1, ownerId: 'a', createdAt: 0, updatedAt: 0 });
+  insert('Partner', { id: 'pt-off', name: 'Inactivo', commissionPercent: '5.00', active: 0, ownerId: 'a', createdAt: 0, updatedAt: 0 });
+  insert('Partner', { id: 'pt-b', name: 'De B', commissionPercent: '50.00', active: 1, ownerId: 'b', createdAt: 0, updatedAt: 0 });
+  assert.equal(holdInput({ ...base, partnerId: 'pt-own' }).partnerId, 'pt-own');
+  assert.equal(holdInput({ ...base, partnerId: '' }).partnerId, null);
+  const picked = await holdDates(holdInput({ ...base, start: plus(100), end: plus(102), partnerId: 'pt-own' }), ownerA);
+  assert.deepEqual({ ...memory.prepare('SELECT "referredByPartnerId" p, "referralLinkId" l FROM "Message" WHERE id = ?').get(picked.messageId) }, { p: 'pt-own', l: null }, 'elegido a mano gana sobre el automático');
+  for (const partnerId of ['pt-b', 'pt-off', 'no-existe']) {
+    const writes = [count('Message'), count('BlockDate')];
+    await assert.rejects(() => holdDates(holdInput({ ...base, start: plus(110), end: plus(111), partnerId }), ownerA), error => error.message === 'validation', partnerId);
+    assert.deepEqual([count('Message'), count('BlockDate')], writes, 'sin escribir: ' + partnerId);
+  }
+  // El ADMIN puede atribuir a cualquier referidor activo.
+  const byAdmin = await holdDates(holdInput({ ...base, start: plus(120), end: plus(121), partnerId: 'pt-b' }), admin);
+  assert.equal(memory.prepare('SELECT "referredByPartnerId" p FROM "Message" WHERE id = ?').get(byAdmin.messageId).p, 'pt-b');
+  // Pantalla: el selector muestra solo los referidores activos del dueño, con su %.
+  setLocale('es'); setSession({ user: { id: 'a' } });
+  const esMessages = JSON.parse(fs.readFileSync(path.join(__dirname, '../apps/web/messages/es.json'), 'utf8'));
+  const picker = renderToStaticMarkup(React.createElement(NextIntlClientProvider, { locale: 'es', messages: esMessages, timeZone: 'America/Mexico_City' },
+    await quotePage({ params: Promise.resolve({ locale: 'es', id: 'pa' }), searchParams: Promise.resolve({ start: plus(130), end: plus(132), guests: '2' }) })));
+  assert.ok(picker.includes('name="partnerId"') && picker.includes('value="pt-own"') && picker.includes('Inmobiliaria Demo · 10.00 %'), 'referidor propio activo');
+  assert.ok(!picker.includes('value="pt-off"') && !picker.includes('value="pt-b"'), 'sin inactivos ni ajenos');
   console.log('apartar = consulta + bloqueo, sin huérfanos, uno gana, permisos, liberar y rutas OK');
   memory.close();
 }

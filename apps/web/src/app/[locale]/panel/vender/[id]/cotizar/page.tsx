@@ -13,6 +13,7 @@ import { localizedUrl, siteUrl } from '@/lib/seo';
 import { referralUrl } from '@/lib/referral';
 import ClientModeToggle from '@/components/panel/vendor/ClientModeToggle';
 import HoldForm from '@/components/panel/vendor/HoldForm';
+import { listPartners } from '@/lib/referrals';
 
 type Query = { start?: string | string[]; end?: string | string[]; guests?: string | string[] };
 
@@ -25,7 +26,10 @@ export default async function VendorQuotePage({ params, searchParams }: { params
   const filters = propertySearch({ start: query.start, end: query.end, guests: query.guests });
   const tooLong = !filters.invalid && Boolean(filters.start && filters.end) && stayTooLong(filters.start, filters.end);
   const chosen = !filters.invalid && !tooLong && Boolean(filters.start && filters.end);
-  const quote = chosen ? await vendorQuote(property.id, filters.start, filters.end, manager) : null;
+  const [quote, partnerRows] = await Promise.all([chosen ? vendorQuote(property.id, filters.start, filters.end, manager) : null,
+    // T-6269 (V2): referidores activos de quien aparta (mismo alcance que «Mis referidos»), para atribuir la comisión.
+    chosen ? listPartners(manager) : []]);
+  const referrers = partnerRows.filter(row => row.active).map(row => ({ id: row.id, name: row.name, percent: String(row.commissionPercent) }));
   if (chosen && !quote) notFound();
 
   const search = new URLSearchParams(chosen ? { start: filters.start, end: filters.end, ...(filters.guests ? { guests: String(filters.guests) } : {}) } : {}).toString();
@@ -65,7 +69,7 @@ export default async function VendorQuotePage({ params, searchParams }: { params
           target="_blank" rel="noopener noreferrer"
           className="flex min-h-12 items-center justify-center rounded-lg bg-green-700 px-6 text-base font-semibold text-white hover:bg-green-600">{t('whatsapp')}</a>
         {/* T-5209: apartar = consulta + bloqueo; solo si las fechas siguen libres (este bloque no se pinta si hay traslape). */}
-        <HoldForm propertyId={property.id} start={filters.start} end={filters.end} guests={filters.guests ?? 1} />
+        <HoldForm propertyId={property.id} start={filters.start} end={filters.end} guests={filters.guests ?? 1} referrers={referrers} />
         {quote.commission && <ClientModeToggle label={t('clientMode')} hint={t('clientModeHint')}>
           <section aria-label={t('onlyYou')} className="space-y-1 rounded-2xl border border-dashed border-amber-500 bg-amber-50 p-4 dark:bg-amber-950">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-900 dark:text-amber-100">{t('onlyYou')}</h2>

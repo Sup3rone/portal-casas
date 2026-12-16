@@ -548,6 +548,14 @@
     "clearPhotos": "Usar fotos de la categoría"
   },
   "occupationCalendar": {
+    "chooseProperty": "Selecciona una propiedad",
+    "pricePerNight": "Precio por noche · MXN",
+    "noRate": "Sin tarifa",
+    "monthCounts": "{free} libres · {busy} ocupadas",
+    "moreMonths": "Ver más meses",
+    "monthLimit": "Ya ves 36 meses. Usa el selector de mes para saltar a otra fecha.",
+    "priceNote": "Tarifa de alojamiento por noche (fija o de temporada). No incluye limpieza ni impuestos, y no es el precio que cobra Airbnb.",
+    "pastDay": "Día pasado",
     "cleaningOrigin": "Limpieza / preparación (deducido de la plataforma)",
     "externalBlock": "Bloqueado en la plataforma (iCal)",
     "directOrigin": "Reserva directa",

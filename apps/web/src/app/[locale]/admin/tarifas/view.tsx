@@ -28,7 +28,8 @@ export async function tarifasContent(searchParams: Promise<TarifasSearch> | unde
   const rules = selected ? groupSeasons(await db.select().from(seasonRates)
     .where(eq(seasonRates.propertyId, selected.id)).orderBy(asc(seasonRates.startDate))) : [];
   const editing = rules.find(rule => rule.groupId === params.editar) ?? null;
-  const money = (value: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(value);
+  // Mismo mapeo de idioma que formatMoney (booking-breakdown): pesos con $ y coma de miles en español.
+  const money = (value: number) => new Intl.NumberFormat(locale === 'en' ? 'en-GB' : locale === 'fr' ? 'fr-FR' : 'es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(value);
   const day = (value: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
   const labels = Object.fromEntries((['property', 'choose', 'weekday', 'weekend', 'weekendHint', 'saveFixed', 'newSeason', 'editSeason', 'name',
     'namePlaceholder', 'priority', 'ranges', 'rangesHint', 'addRange', 'removeRange', 'from', 'to', 'rulesNote', 'add', 'save', 'cancel', 'delete',

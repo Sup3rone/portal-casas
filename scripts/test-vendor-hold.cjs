@@ -147,8 +147,8 @@ async function main() {
   const esMessages = JSON.parse(fs.readFileSync(path.join(__dirname, '../apps/web/messages/es.json'), 'utf8'));
   const picker = renderToStaticMarkup(React.createElement(NextIntlClientProvider, { locale: 'es', messages: esMessages, timeZone: 'America/Mexico_City' },
     await quotePage({ params: Promise.resolve({ locale: 'es', id: 'pa' }), searchParams: Promise.resolve({ start: plus(130), end: plus(132), guests: '2' }) })));
-  assert.ok(picker.includes('name="partnerId"') && picker.includes('value="pt-own"') && picker.includes('Inmobiliaria Demo · 10.00 %'), 'referidor propio activo');
-  assert.ok(picker.includes('<option value="" selected="">Automático: tú como referidor · 10.00 %</option>') || /<option value=""[^>]*>Automático: tú como referidor/.test(picker), 'automático por defecto');
+  assert.ok(picker.includes('name="partnerId"') && picker.includes('value="pt-own"') && picker.includes('Inmobiliaria Demo · 10 %'), 'referidor propio activo');
+  assert.ok(picker.includes('<option value="" selected="">Tú (automático) · 10 %</option>') || /<option value=""[^>]*>Tú \(automático\)/.test(picker), 'automático por defecto');
   assert.ok(picker.includes('<option value="none">Sin referidor — reserva propia</option>'), 'sin referidor explícito');
   assert.ok(!picker.includes('value="pt-off"') && !picker.includes('value="pt-b"') && !picker.includes('value="pt-a"'), 'sin inactivos, ajenos ni duplicar el automático');
   console.log('apartar = consulta + bloqueo, sin huérfanos, uno gana, permisos, liberar y rutas OK');

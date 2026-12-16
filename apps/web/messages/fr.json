@@ -1301,7 +1301,7 @@
     "referrerTitle": "Parrainage et commission",
     "referrerLabel": "Parrainé par (facultatif)",
     "referrerNone": "Sans parrain — réservation directe",
-    "referrerAuto": "Automatique : vous comme parrain · {percent} %",
+    "referrerAuto": "Vous (automatique) · {percent} %",
     "referrerOption": "{name} · {percent} %",
     "referrerHelp": "La commission est calculée sur le loyer, hors ménage et taxes, avec le % du parrain au moment de confirmer la réservation.",
     "referrerManage": "Mes parrains",

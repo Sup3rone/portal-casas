@@ -37,6 +37,15 @@ export default function PropertyWizard({ formId, children }: { formId: string; c
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formId]);
 
+  // En celular el índice se desliza en horizontal: el paso activo se recorre a la vista (solo el índice, no la página).
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const box = list.current, active = box?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!box || !active || box.scrollWidth <= box.clientWidth) return;
+    const left = active.offsetLeft - (box.clientWidth - active.offsetWidth) / 2;
+    box.scrollTo?.({ left: Math.max(0, left), behavior: reduced() ? 'auto' : 'smooth' });
+  }, [step]);
+
   function go(target: number) {
     setStep(target);
     const node = section(target);
@@ -62,7 +71,7 @@ export default function PropertyWizard({ formId, children }: { formId: string; c
   const pill = 'inline-flex min-h-11 items-center rounded-full border border-[#8a7f70] bg-white px-5 text-sm font-semibold text-[#2b2722] hover:bg-[#f3f0ea] dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800';
   return <div ref={root} className={`${styles.wizard} grid scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]`} data-current-step={step} data-lang={lang} onInvalidCapture={onInvalid}>
     <nav aria-label={t('newProperty')} className={`${styles.index} min-w-0 lg:self-start`}>
-      <ol className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+      <ol ref={list} className="relative flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
         {WIZARD_STEPS.map((key, index) => <li key={key} className="flex-none">
           <button type="button" aria-current={step === index + 1 ? 'step' : undefined} aria-controls={`${formId}-step-${index + 1}`} onClick={() => go(index + 1)}
             className={`${styles.step} flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm`}>

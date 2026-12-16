@@ -31,8 +31,8 @@ export default async function VendorQuotePage({ params, searchParams }: { params
     // casa (del ADMIN o del dueño de la casa: lo mismo revisa el servidor), y el automático (quien aparta, si es referidor).
     chosen ? listPartners(manager) : [], chosen ? vendorReferral(manager.id, property.id) : null]);
   const referrers = partnerRows.filter(row => row.active && (row.ownerId === null || row.ownerId === property.ownerId) && row.id !== automatic?.partnerId)
-    .map(row => ({ id: row.id, name: row.name, percent: String(row.commissionPercent) }));
-  const automaticReferrer = automatic ? { percent: String(automatic.percent) } : null;
+    .map(row => ({ id: row.id, name: row.name, percent: String(Number(row.commissionPercent)) }));
+  const automaticReferrer = automatic ? { percent: String(Number(automatic.percent)) } : null;
   if (chosen && !quote) notFound();
 
   const search = new URLSearchParams(chosen ? { start: filters.start, end: filters.end, ...(filters.guests ? { guests: String(filters.guests) } : {}) } : {}).toString();

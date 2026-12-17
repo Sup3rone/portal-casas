@@ -121,8 +121,9 @@ const feedsOf = propertyId => memory.prepare('SELECT * FROM "IcalFeed" WHERE "pr
     assert.deepEqual([res.status, plain.icalRequested, plain.icalFeedId], [201, false, null], 'Sin enlace, alta normal');
     const form = fs.readFileSync('apps/web/src/components/panel/PropertyForm.tsx', 'utf8');
     assert.match(form, /if \(!property && icalUrl\.trim\(\)\) \{ body\.icalUrl = icalUrl\.trim\(\); body\.icalSource = icalSource; \}/, 'Solo en el alta');
-    assert.match(form, /router\.push\(`\/panel\/propiedades\/\$\{result\.id\}\$\{ical \? `\?ical=\$\{ical\}` : ''\}`\)/);
-    assert.match(fs.readFileSync('apps/web/src/app/[locale]/panel/nueva/page.tsx', 'utf8'), /<PropertyRentalType initial="nocturna"><PropertyWizard formId="new-property"><PropertyForm formId="new-property" \/><\/PropertyWizard><\/PropertyRentalType>/);
+    // T-6269: tras «Subir fotos» se agrega #fotos (abre la pestaña Fotos); el ?ical= sigue igual.
+    assert.match(form, /router\.push\(`\/panel\/propiedades\/\$\{result\.id\}\$\{ical \? `\?ical=\$\{ical\}` : ''\}(\$\{toPhotos \? '#fotos' : ''\})?`\)/);
+    assert.match(fs.readFileSync('apps/web/src/app/[locale]/panel/nueva/page.tsx', 'utf8'), /<PropertyRentalType initial="nocturna"><PropertyWizard formId="new-property"><PropertyForm formId="new-property"( sectioned)? \/><\/PropertyWizard><\/PropertyRentalType>/);
     console.log('OK calendarios iCal: alta con la propiedad, enlace validado, permisos, alta/edición/quitar sin perder datos, origen al sincronizar.');
   } catch (error) { console.error(error); process.exit(1); }
 })();

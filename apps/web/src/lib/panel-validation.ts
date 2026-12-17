@@ -138,11 +138,15 @@ export function resourceInput(resource: string, body: Record<string, unknown>) {
     blocks: ['startDate', 'endDate'], media: ['url', 'category', 'order'],
   };
   if (!Object.hasOwn(fields, resource) || Object.keys(body).some(key => !fields[resource].includes(key))) throw new PanelValidationError('validation');
-  if (resource === 'rates') return {
-    ...dateRange(body), name: text(body.name),
-    weekdayPrice: number(body.weekdayPrice, 0, true)!, weekendPrice: number(body.weekendPrice, 0, true)!,
-    priority: number(body.priority ?? 0, -2147483648, true)!,
-  };
+  if (resource === 'rates') {
+    if (typeof body.priority === 'number' && body.priority > 1000) throw new PanelValidationError('validation');
+    return {
+      ...dateRange(body), name: text(body.name),
+      // T-6269: mismas reglas que lib/season-rules.ts (precio > 0: un 0 regalaba noches; prioridad dentro de ±1000).
+      weekdayPrice: number(body.weekdayPrice, 1, true)!, weekendPrice: number(body.weekendPrice, 1, true)!,
+      priority: number(body.priority ?? 0, -1000, true)!,
+    };
+  }
   if (resource === 'blocks') return dateRange(body);
   if (resource === 'media') {
     const url = text(body.url);

@@ -303,7 +303,10 @@ export const seasonRates = pgTable('SeasonRate', {
   weekendPrice: integer('weekendPrice').notNull(),  // MXN por noche sáb-dom
   priority: integer('priority').notNull().default(0), // mayor = gana si se solapan temporadas
   createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
-});
+  // T-6269: filas con el mismo groupId son UNA tarifa con varios rangos (mismo nombre, precios y prioridad).
+  // null = la fila es su propia tarifa. SQL: scripts/sql/season-rate-groups.sql. Ver lib/season-rules.ts.
+  groupId: text('groupId'),
+}, table => [index('SeasonRate_property_group_idx').on(table.propertyId, table.groupId)]);
 
 // T-4739: bitácora de envíos del reporte mensual (automático o manual). Los fallos se muestran en /panel/reporte.
 export const reportDeliveries = pgTable('ReportDelivery', {

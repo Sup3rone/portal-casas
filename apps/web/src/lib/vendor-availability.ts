@@ -73,3 +73,20 @@ export async function availableForVendor(filters: VendorFilters, manager: Proper
     };
   });
 }
+
+/**
+ * T-6269 (V1 de la diseñadora): «Nueva reserva» empieza por la casa, sin fechas. Todas las casas que gestiona quien
+ * consulta (publicadas y borradores; el borrador se marca y la página de la casa explica qué se puede hacer), con
+ * búsqueda por nombre o ubicación. Mismos permisos que availableForVendor (managedProperties).
+ */
+export async function vendorProperties(manager: PropertyManager, locale: 'es' | 'en' | 'fr' = 'es', search = '') {
+  const title = locale === 'en' ? properties.titleEn : locale === 'fr' ? properties.titleFr : properties.titleEs;
+  const rows = await db.select({ id: properties.id, slug: properties.slug, title, published: properties.published,
+    state: properties.state, destinationCity: properties.destinationCity, maxGuests: properties.maxGuests,
+    cover: sql<string | null>`(select m."url" from "Media" m where m."propertyId" = "Property"."id" and m."type" = 'PHOTO'
+      order by m."isCover" desc, case when m."isCover" then m."coverOrder" else m."order" end asc, m."id" asc limit 1)` })
+    .from(properties).where(managedProperties(manager)).orderBy(asc(title));
+  const needle = search.trim().toLocaleLowerCase('es').normalize('NFD').replace(/\p{Diacritic}/gu, '');
+  const plain = (value: string | null) => (value ?? '').toLocaleLowerCase('es').normalize('NFD').replace(/\p{Diacritic}/gu, '');
+  return needle ? rows.filter(row => [row.title, row.slug, row.state, row.destinationCity].some(value => plain(value).includes(needle))) : rows;
+}

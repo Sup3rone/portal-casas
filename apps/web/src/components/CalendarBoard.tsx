@@ -4,6 +4,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { propertyLocation } from '@/lib/destinations';
 import { cleaningNoticeHref, isCleaningNoticeBooking, noticeDate } from '@/lib/cleaning-notice';
+import { stayNights as pricedNights } from '@/lib/stay-quote';
+import type { CalendarPricing } from '@/lib/calendar-pricing';
 
 type Prop = { id: string; slug: string; title: string | null; cleaningWhatsapp?: string | null; state?: string | null; destinationCity?: string | null; city?: string | null; /** Calendario de esa casa en Airbnb, si tiene su iCal conectado. */ airbnbCalendarHref?: string | null };
 type FeedAlert = { propertyId: string; source: string; error: string; lastSyncedAt: string | null };
@@ -121,6 +123,19 @@ function GuestNameForm({ booking, onSaved }: { booking: Booking; onSaved: (messa
   </form>;
 }
 
+/** T-6269 (V10): al llegar al final de los meses se cargan 3 más (el botón «Ver más meses» queda de respaldo). */
+function AutoMore({ onMore, enabled }: { onMore: () => void; enabled: boolean }) {
+  const node = useRef<HTMLDivElement>(null), more = useRef(onMore);
+  useEffect(() => { more.current = onMore; });
+  useEffect(() => {
+    if (!enabled || !node.current || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) more.current(); }, { rootMargin: '200px 0px' });
+    observer.observe(node.current);
+    return () => observer.disconnect();
+  }, [enabled]);
+  return <div ref={node} aria-hidden="true" className="h-px" />;
+}
+
 function BoardEffects({ open, onClose, onToday }: { open: boolean; onClose: () => void; onToday: (day: string) => void }) {
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
@@ -148,7 +163,7 @@ function BoardEffects({ open, onClose, onToday }: { open: boolean; onClose: () =
   return null;
 }
 
-export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], canSync = false, panelTouchTargets = false, airbnbNamesHint = false }: { propiedades: Prop[]; bookings: Booking[]; feedAlerts?: FeedAlert[]; canSync?: boolean; panelTouchTargets?: boolean; /** El dueño puede subir su CSV de Airbnb: se le dice dónde. */ airbnbNamesHint?: boolean }) {
+export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], canSync = false, panelTouchTargets = false, airbnbNamesHint = false, layout = 'timeline', pricing = {} }: { propiedades: Prop[]; bookings: Booking[]; feedAlerts?: FeedAlert[]; canSync?: boolean; panelTouchTargets?: boolean; /** El dueño puede subir su CSV de Airbnb: se le dice dónde. */ airbnbNamesHint?: boolean ; layout?: 'timeline' | 'month'; pricing?: CalendarPricing }) {
   const t = useTranslations('occupationCalendar'), locale = useLocale(), router = useRouter();
   // El orden de estos useState lo usan las pruebas offline (month = 0, detail = 4): lo nuevo va al final.
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -160,6 +175,9 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
   const [today, setToday] = useState('');
   const [airbnbReminder, setAirbnbReminder] = useState<string | null>(null);
   const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
+  // T-6269 (V10): vista por mes de una casa (layout="month"): casa elegida y cuántos meses se ven (de 3 en 3, tope 36).
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [monthsShown, setMonthsShown] = useState(3);
   const visibleBookings = bookings.filter(b => !isRemovableBlock(b) || !removed.includes(removalKey(b)!)).sort(byDayPriority);
   const formatDate = (day: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(day + 'T12:00:00'));
   const longDate = (day: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(day + 'T12:00:00'));
@@ -247,6 +265,88 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
     } catch (error) { setMessage(error instanceof Error ? error.message : t('unlockError')); } finally { setBusy(false); }
   }
   const round = 'h-11 w-11 shrink-0 rounded-full border border-[#8a7f70] dark:border-gray-500';
+  const chosen = propiedades.find(p => p.id === chosenId) ?? propiedades[0];
+  // Mismo mapeo de idioma que formatMoney (booking-breakdown): pesos con $ y coma de miles en español.
+  const money = (value: number) => new Intl.NumberFormat(locale === 'en' ? 'en-GB' : locale === 'fr' ? 'fr-FR' : 'es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(value);
+  /** Precio de la noche de ese día con la regla de la cotización; null = sin tarifa; undefined = casa de renta anual. */
+  function nightPrice(id: string, day: string) {
+    const rates = pricing[id];
+    if (rates === null) return undefined;
+    if (!rates) return null;
+    const next = new Date(day + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
+    return pricedNights(day, next.toISOString().slice(0, 10), rates)?.[0]?.price ?? null;
+  }
+  function pickProperty(id: string) { setChosenId(id); setSelection(null); setDetail(null); setMessage(''); }
+  function monthView() {
+    if (!chosen) return null;
+    const months = Array.from({ length: monthsShown }, (_, i) => new Date(year, mes + i, 1));
+    const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, 1 + i)));
+    return <div className="space-y-6">
+      <fieldset>
+        <legend className="mb-2 font-bold">{t('chooseProperty')}</legend>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {propiedades.map(p => <button key={p.id} type="button" aria-pressed={p.id === chosen.id} onClick={() => pickProperty(p.id)}
+            className={'min-h-11 rounded-xl border px-3 py-2 text-left ' + (p.id === chosen.id ? 'border-2 border-[#2b2722] bg-[#ede5dc] dark:border-gray-100 dark:bg-gray-800' : 'border-[#d9c5b6] bg-white dark:border-gray-700 dark:bg-gray-900')}>
+            <span className="block font-bold leading-tight">{p.title ?? p.slug}</span>
+            {propertyLocation(p) && <span className="block text-xs text-gray-600 dark:text-gray-300">{propertyLocation(p)}</span>}
+          </button>)}
+        </div>
+      </fieldset>
+      <div>
+        <h2 className="text-2xl font-bold">{chosen.title ?? chosen.slug}</h2>
+        {pricing[chosen.id] !== null && <p className="text-sm text-gray-600 dark:text-gray-300">{t('pricePerNight')} — {t('priceNote')}</p>}
+      </div>
+      {months.map(start => {
+        const y = start.getFullYear(), m = start.getMonth(), total = new Date(y, m + 1, 0).getDate();
+        const lead = (new Date(y, m, 1).getDay() + 6) % 7; // lunes primero
+        const cells = Array.from({ length: total }, (_, i) => iso(new Date(y, m, i + 1)));
+        const winners = cells.map(day => bookingDelDia(visibleBookings, chosen.id, day));
+        const busyCount = winners.filter(Boolean).length;
+        return <section key={monthKey(start)} aria-labelledby={'month-' + monthKey(start)} className="rounded-2xl border bg-white p-2 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-4">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-1">
+            <h3 id={'month-' + monthKey(start)} className="text-xl font-bold">{monthName(start)}</h3>
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('monthCounts', { free: total - busyCount, busy: busyCount })}</p>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-gray-600 dark:text-gray-300 sm:text-sm" aria-hidden="true">
+            {weekdays.map(name => <div key={name} className="py-1">{name}</div>)}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: lead }, (_, i) => <div key={'lead-' + i} aria-hidden="true" />)}
+            {cells.map((day, i) => {
+              const booking = winners[i], source = booking ? origin(booking) : undefined;
+              const past = Boolean(today) && day < today, isToday = day === today;
+              const price = booking ? undefined : nightPrice(chosen.id, day);
+              const selected = selection?.id === chosen.id && day >= selection.start && day <= (selection.end || selection.start);
+              const label = booking ? description(booking) : price === undefined ? t('free') : price === null ? t('free') + ' · ' + t('noRate') : t('free') + ' · ' + money(price);
+              return <button type="button" key={day} data-calendar-day={dayKey(chosen.id, day)} aria-pressed={selected} aria-disabled={busy}
+                aria-label={longDate(day) + ' · ' + label + (past ? ' · ' + t('pastDay') : '')} title={label}
+                aria-current={isToday ? 'date' : undefined}
+                aria-haspopup={booking ? 'dialog' : undefined} aria-expanded={booking ? detail?.id === chosen.id && detail.day === day : undefined}
+                onClick={event => { if (booking) openCard(chosen.id, day, event?.currentTarget); else if (!busy) choose(chosen.id, day); }}
+                className={'flex min-h-16 min-w-0 flex-col items-start justify-between rounded-lg border p-1 text-left sm:min-h-20 sm:p-2 '
+                  + (booking ? (SOURCE_STYLE[source || ''] || 'bg-gray-300 text-gray-800 dark:bg-gray-600 dark:text-gray-100') + ' border-[color:var(--stay-frame)] border-2'
+                    : selected ? 'border-2 border-[#2b2722] bg-[#ede5dc] dark:border-gray-100 dark:bg-gray-700' : 'border-gray-200 bg-white hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800')
+                  + (past ? ' opacity-60' : '')}>
+                <span className="flex w-full items-center justify-between gap-1">
+                  <span className={'flex h-6 min-w-6 items-center justify-center rounded-full text-sm font-bold ' + (isToday ? 'bg-[#173440] px-1 text-white dark:bg-[#c6d8de] dark:text-[#173440]' : '')}>{Number(day.slice(8))}</span>
+                  {isToday && <span className="hidden text-xs sm:inline">{t('today')}</span>}
+                </span>
+                {booking ? <span className="line-clamp-2 w-full text-[11px] font-semibold leading-tight sm:text-xs">{barLabel(booking)}</span>
+                  : price === undefined ? null
+                  : <span className={'w-full text-xs leading-tight sm:text-sm ' + (price === null ? 'text-gray-600 dark:text-gray-300' : 'font-semibold')}>{price === null ? t('noRate') : money(price)}</span>}
+              </button>;
+            })}
+          </div>
+        </section>;
+      })}
+      <div className="flex flex-col items-center gap-2">
+        {monthsShown < 36 ? <>
+          <AutoMore enabled={monthsShown < 36} onMore={() => setMonthsShown(count => Math.min(36, count + 3))} />
+          <button type="button" onClick={() => setMonthsShown(count => Math.min(36, count + 3))} className="min-h-11 rounded-full border border-[#8a7f70] px-5 font-bold dark:border-gray-500">{t('moreMonths')}</button>
+        </> : <p className="text-sm">{t('monthLimit')}</p>}
+      </div>
+    </div>;
+  }
   return <div data-calendar-root="" className="relative mx-auto max-w-7xl py-6 md:px-4">
     <BoardEffects open={Boolean(detail)} onClose={closeCard} onToday={setToday} />
     <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
@@ -278,7 +378,8 @@ export default function CalendarBoard({ propiedades, bookings, feedAlerts = [], 
     <p className="mb-4 max-w-prose text-sm text-gray-600 dark:text-gray-300">{t('hintCard')} {t('hint')}</p>
     {/* T-5704: una línea de tiempo para todas las casas (fila = casa, columna = noche). Cada día sigue siendo un botón
         (tarjeta, bloqueo y teclado); las barras con nombre van encima solo como dibujo (aria-hidden). */}
-    {propiedades.length > 0 && <div data-calendar-scroll="" onScroll={() => { if (detail?.left != null) setDetail(null); }} className="overflow-x-auto rounded-2xl border bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+    {layout === 'month' && monthView()}
+    {layout !== 'month' && propiedades.length > 0 && <div data-calendar-scroll="" onScroll={() => { if (detail?.left != null) setDetail(null); }} className="overflow-x-auto rounded-2xl border bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
       <div className="min-w-max">
         <div className={gridVars + ' border-b text-center text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300'} style={grid}>
           <div className="sticky left-0 z-20 bg-white px-3 py-2 text-left font-bold dark:bg-gray-900">{t('property')}</div>

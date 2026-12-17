@@ -77,7 +77,7 @@ async function main() {
     let form = Form({ property: { ...annualRow, rentalType: 'anual' } });
     const selector = nodes(form).find(node => node.type === 'select' && node.props.name === 'rentalType');
     assert.deepEqual(nodes(selector).filter(node => node.type === 'option').map(node => node.props.value), ['nocturna', 'anual', 'ambas']);
-    assert.equal(nodes(form)[1].type, 'label'); // Primer control: modalidad.
+    assert.equal(nodes(form).slice(1).find(node => node.type !== React.Fragment).type, 'label'); // Primer control: modalidad (T-6269: los apartados van en fragmentos).
     const email = nodes(form).find(node => node.props.name === 'contactEmail');
     assert.equal(email.props.type, 'email'); assert.equal(email.props.maxLength, 254); assert.ok(!email.props.required);
     let resources = RentalTypeResources({ children }); assert.equal(resources.props.hidden, true); assert.equal(resources.props.children, children);

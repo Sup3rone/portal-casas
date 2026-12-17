@@ -44,8 +44,18 @@ export async function changeResource(id: string, resource: string, resourceId: s
   let rows;
   if (resource === 'rates') {
     const scope = and(eq(seasonRates.id, resourceId), eq(seasonRates.propertyId, id), managedResource(seasonRates.propertyId, manager));
-    rows = removing ? await db.delete(seasonRates).where(scope).returning({ id: seasonRates.id })
-      : await db.update(seasonRates).set(value as typeof seasonRates.$inferInsert).where(scope).returning({ id: seasonRates.id });
+    const rate = value as typeof seasonRates.$inferInsert | null;
+    // T-6269: un rango de una tarifa con varios rangos (groupId) comparte nombre, precios y prioridad con los demás:
+    // editarlo aquí los cambia en todos, en la misma transacción. Las fechas son solo de este rango.
+    const [current] = rate ? await db.select({ groupId: seasonRates.groupId }).from(seasonRates).where(scope).limit(1) : [];
+    if (removing) rows = await db.delete(seasonRates).where(scope).returning({ id: seasonRates.id });
+    else if (current?.groupId) {
+      const shared = { name: rate!.name, weekdayPrice: rate!.weekdayPrice, weekendPrice: rate!.weekendPrice, priority: rate!.priority };
+      [rows] = await db.batch([
+        db.update(seasonRates).set(rate!).where(scope).returning({ id: seasonRates.id }),
+        db.update(seasonRates).set(shared).where(and(eq(seasonRates.groupId, current.groupId), eq(seasonRates.propertyId, id), managedResource(seasonRates.propertyId, manager))),
+      ]);
+    } else rows = await db.update(seasonRates).set(rate!).where(scope).returning({ id: seasonRates.id });
   } else if (resource === 'blocks') {
     const block = value as { startDate: string; endDate: string } | null;
     const scope = and(eq(bookings.id, resourceId), eq(bookings.propertyId, id), eq(bookings.source, 'host-block'), managedResource(bookings.propertyId, manager),

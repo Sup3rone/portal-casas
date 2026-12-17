@@ -89,6 +89,13 @@ async function main() {
     assert.ok(busyMonth.includes(t('pickStay')));
     // Meses anterior y siguiente conservan las fechas elegidas.
     assert.ok(busyMonth.includes(`href="/${locale}/panel/vender/pa?month=`));
+    // T-6269 (V1): los días se tocan. Un día ocupado no sirve de llegada; uno libre lleva ?start=.
+    assert.ok(!busyMonth.includes(`start=${busy}"`) && !busyMonth.includes(`start=${busy}&amp;`), 'día ocupado sin enlace de llegada');
+    const pendingDay = plus(3), pending = await show('pa', { start: pendingDay, month: pendingDay.slice(0, 7) });
+    assert.ok(pending.includes(t('pickCheckout', { start: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(pendingDay + 'T00:00:00Z')) })), 'llegada pendiente: pide la salida');
+    assert.ok(pending.includes(`start=${pendingDay}&amp;end=`), 'un día posterior a la llegada es la salida');
+    assert.ok(pending.includes(`name="start"`) && pending.includes(`value="${pendingDay}"`), 'el formulario muestra la llegada tocada');
+    assert.ok(!pending.includes('/cotizar'), 'sin salida no hay cotización');
 
     // Fechas que chocan con la reserva → aviso, sin «Cotizar».
     const clash = await show('pa', { start: busy, end: busyEnd });

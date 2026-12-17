@@ -77,6 +77,7 @@ function load(file, source) {
     if (name === 'next/cache') return { revalidatePath: (...args) => revalidated.push(args) };
     if (name === 'next/navigation') return {
       redirect: url => { throw new Error('redirect: ' + url); },
+      useRouter: () => ({ push() {}, replace() {}, refresh() {} }),
       notFound: () => { const error = new Error('notFound'); error.status = 404; throw error; },
     };
     if (name === '@/i18n/navigation') return {
@@ -151,7 +152,9 @@ const client = { query: async (query, values, options) => {
   const statement = memory.prepare(translated);
   if (options?.arrayMode) statement.setReturnArrays(true);
   return { rows: statement.all(...bindings) };
-} };
+},
+// T-6269: db.batch (neon-http) manda las consultas ya armadas a client.transaction; aquí corren en orden sobre SQLite.
+transaction: async queries => { const results = []; for (const query of queries) results.push(await query); return results; } };
 portal = { ...schema, db: drizzle(client, { schema }) };
 const insert = (table, row) => memory.prepare(`INSERT INTO "${table}" (${Object.keys(row).map(k => `"${k}"`).join(',')}) VALUES (${Object.keys(row).map(() => '?').join(',')})`).run(...Object.values(row));
 for (const [id, role] of [['admin', 'ADMIN'], ['a', 'COLLABORATOR'], ['b', 'COLLABORATOR'], ['client', 'CLIENT'], ['viewer', 'VIEWER']]) insert('User', { id, role, email: id + '@test.invalid', name: id });
